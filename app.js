@@ -243,6 +243,7 @@ function incoming() {
 addEventListener('hashchange', incoming);
 addEventListener('storage', e => { if (e.key === 'mwl-seen') { seen = new Set(load('mwl-seen', [])); draw() } });
 
+if (self !== top) { $('copy').hidden = true; document.querySelector('.move h2').textContent = 'Start over'; document.querySelector('.move p').textContent = 'Progress stays in this browser.' } // a framed page has no link of its own
 draw(); incoming();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
