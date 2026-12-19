@@ -171,6 +171,14 @@ for (const k of ['view', 'kind', 'show']) $(k).onclick = e => { const v = e.targ
 $('q').oninput = draw; $('undo').onclick = undo;
 $('snd').onclick = () => { set({ snd: !ui.snd }); snd.hit(1) };
 
+/* no pinch zoom: Safari on iPhone ignores the viewport setting */
+for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault() }, { passive: false });
+
+/* status bar: red over the city, black under the era bar */
+const tint = () => { const s = $('top').getBoundingClientRect().bottom <= 60; if (tint.s === s) return; tint.s = s; document.documentElement.classList.toggle('stuck', s); document.querySelector('meta[name=theme-color]').content = s ? '#0c0c0e' : '#e0121e' };
+addEventListener('scroll', tint, { passive: true }); tint();
+
 /* pointer play: the city shifts, cards tilt, buttons lean */
 if (fine && !calm) {
   $('top').addEventListener('pointermove', e => { const x = e.clientX / innerWidth - .5, y = e.clientY / 500 - .5; all('[data-depth]').forEach(d => { d.style.setProperty('--px', -x * d.dataset.depth + 'px'); d.style.setProperty('--py', -y * d.dataset.depth / 3 + 'px') }); const i = e.target.dataset.i, t = $('tip'); t.hidden = i === undefined; if (i !== undefined) { const o = L[i]; t.textContent = `${o.t}, ${out(o) ? o.y : o.w}`; t.style.left = Math.max(150, Math.min(innerWidth - 150, e.clientX)) + 'px'; t.style.top = e.clientY + 'px' } });
