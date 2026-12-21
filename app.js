@@ -87,7 +87,7 @@ function stats() {
 const match = o => { const q = $('q').value.trim().toLowerCase(); return !(q && !(o.t + ' ' + o.y).toLowerCase().includes(q) || ui.kind && (ui.kind === 'Movie') !== (o.k === 'Movie') || ui.show && seen.has(o.id) !== (ui.show === 'seen')) };
 let spy; const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && spy !== e.target.dataset.g) { spy = e.target.dataset.g; all('#sky button').forEach((b, k) => b.classList.toggle('at', k == spy)) } }, { rootMargin: '-25% 0px -70% 0px' });
 /* posters in the list are drawn only when they come near the screen */
-const lazy = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { lazy.unobserve(e.target); e.target.innerHTML = Poster(L[e.target.dataset.p]).split('<div')[0].replace('0 0 400 600', '30 0 340 440') } }, { rootMargin: '700px 0px' });
+const lazy = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { lazy.unobserve(e.target); e.target.innerHTML = Poster(L[e.target.dataset.p]).split('<div')[0].replace('0 0 400 600', '40 10 318 415') } }, { rootMargin: '700px 0px' });
 function draw() {
   const G = groups(), most = Math.max(...G.map(g => g.l.length)); let n = 0, found = 0;
   $('sky').innerHTML = G.map((g, i) => `<button data-g="${i}" style="--h:${22 + g.l.length / most * 62}%"><i></i></button>`).join('');
@@ -179,6 +179,10 @@ SK.addEventListener('pointermove', e => { if (sc !== null) scrub(e); else if (fi
 for (const t of ['pointerup', 'pointercancel', 'pointerleave']) SK.addEventListener(t, () => { sc = null; $('tag').hidden = true });
 SK.addEventListener('click', e => { const b = e.target.closest('button'); if (e.detail === 0 && b) { if (!$('g' + b.dataset.g)) wide(); $('g' + b.dataset.g).scrollIntoView() } });
 
+/* deal the posters again */
+Poster.mix = ui.mix || 0;
+$('mix').onclick = () => { snd.hit(2); ui.mix = Poster.mix = (Poster.mix + 1 + (Math.random() * 40 | 0)) % 997; save('mwl-ui', ui); openPoster(big); draw() };
+
 /* find and filter */
 $('find').onclick = () => { snd.tap(); overlay($('findD')); if (fine) $('q').focus(); else document.activeElement.blur() };
 for (const k of ['view', 'kind', 'show']) $(k).onclick = e => { const v = e.target.dataset.v; if (v !== undefined) { snd.tap(); set({ [k]: v }) } };
@@ -215,7 +219,7 @@ $('sMark').onclick = e => { mark([won], true); const m = mid(e.currentTarget); h
 /* ---------- one title, large ---------- */
 let big; const official = o => 'https://www.imdb.com/find/?s=tt&q=' + encodeURIComponent(o.t.replace(/ S\d$/, '') + (/ S[2-9]$/.test(o.t) ? '' : ' ' + o.y));
 function showState() { const s = seen.has(big.id); $('pMark').textContent = s ? 'Mark as not watched' : 'Watched it'; $('pMark').classList.toggle('k', s); $('pMark').disabled = !out(big); if (!out(big)) $('pMark').textContent = 'Opens ' + big.w }
-function openPoster(o) { big = o; snd.tap(); $('pBig').innerHTML = `<div class="poster">${Poster(o)}</div>`; $('pOff').href = official(o); showState(); overlay($('posterD')) }
+function openPoster(o) { big = o; snd.tap(); $('pBig').innerHTML = `<div class="poster">${Poster(o)}</div>`; $('pOff').href = official(o); showState(); if (!$('posterD').open) overlay($('posterD')) }
 $('list').addEventListener('click', e => { const b = e.target.closest('.th'); if (b) { e.preventDefault(); openPoster(L[b.dataset.p]) } });
 $('pMark').onclick = () => { const on = !seen.has(big.id), m = mid($('pBig')); mark([big], on); if (on) hit(m.x, m.y, 170); else snd.off(); showState() };
 

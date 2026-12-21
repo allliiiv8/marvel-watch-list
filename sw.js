@@ -1,5 +1,5 @@
 // Newest version when online, saved copy when offline.
-const C = 'mwl-9', F = ['./', 'style.css', 'data.js', 'poster.js', 'city.js', 'app.js', 'vendor/three.min.js', 'vendor/display.woff2', 'vendor/text.woff2', 'manifest.webmanifest', 'icon-192.png'];
+const C = 'mwl-10', F = ['./', 'style.css', 'data.js', 'poster.js', 'city.js', 'app.js', 'vendor/three.min.js', 'vendor/display.woff2', 'vendor/text.woff2', 'manifest.webmanifest', 'icon-192.png'];
 addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F))) });
 addEventListener('activate', e => e.waitUntil(clients.claim()));
 addEventListener('fetch', e => {
