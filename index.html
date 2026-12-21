@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Marvel watch list</title>
-<meta name="claude:search" content="Marvel watch list and checklist: tick 212 movies and series and light up windows in a comic-style red city. Swipe cards, spin for a random pick, search, filter, undo, release or story order. Also: MCU watch order tracker.">
+<meta name="claude:search" content="Marvel watch list and checklist: a 3D red city you drag through like a timeline, one tower for each era and one window for each of 212 movies and series. Tick a title and its window lights up. Swipe posters, spin for a random pick, search, filter, undo, release or story order. Also: MCU watch order tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="description" content="Tick off 212 Marvel movies and series in release order and light up the city.">
 <meta name="theme-color" content="#e0121e">
@@ -14,76 +14,73 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,100,400..800;1,112,900&family=Bangers&display=swap">
+<link rel="preload" href="vendor/display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header id="top">
-  <div class="rays" data-depth="10"></div>
-  <svg class="back" data-depth="22" viewBox="0 0 1200 210" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M-60 210V120H50V70h44v50h40V40h14V10h6v30h14v90h52V80h60v40h38V50h50v70h60V24h40v86h52V74h66v50h30V36h16V8h5v28h17v88h60V90h48v30h44V44h56v76h50V66h44v50h46V30h38v84h52V72h118v138z"/></svg>
-  <div class="w">
-    <div class="top">
-      <div>
-        <h1>Marvel watch list</h1>
-        <p class="lead" id="nl">Up next</p>
-        <button class="next" id="go"></button>
-      </div>
-      <div class="score" id="score">
-        <div class="big" id="pct">0%</div>
-        <p id="rank"></p>
-        <p id="cnt"></p>
-      </div>
-    </div>
-    <div class="act">
-      <button class="btn y" id="spin">Spin for a title</button>
-      <button class="btn" id="deck">Swipe mode</button>
-      <button class="btn k" id="snd" aria-pressed="true">Sound on</button>
-    </div>
-    <div id="city"></div>
-  </div>
+  <div class="rays"></div>
+  <div id="pct" class="d" aria-hidden="true"></div>
+  <div id="stage" aria-hidden="true"><canvas id="city"></canvas></div>
+  <div class="w" id="head"><h1>Marvel watch list</h1><button id="snd"></button></div>
+  <div id="deskline"><button id="era"></button><div class="w"><div><button class="d" id="go"></button><p id="cnt"></p></div><button class="btn" id="did">Watched it</button></div></div>
 </header>
 
-<nav id="bar" aria-label="Eras"><div class="w"><button id="mini" aria-label="Back to the city">0%</button><div id="rail"></div></div></nav>
+<nav id="bar" aria-label="Eras"><div class="w"><button id="mini" class="d" aria-label="Back to the city"></button><div id="sky"></div></div><div id="tag" hidden></div></nav>
 
-<main class="w">
-  <div id="imp" hidden><p></p><button class="btn y" id="impY">Add them here</button><button class="btn k" id="impN">Ignore</button></div>
-  <div class="tools">
-    <input type="search" id="q" placeholder="Search 212 titles" aria-label="Search" autocomplete="off">
-    <div class="seg" id="view" role="group" aria-label="Order"><button data-v="r">Release order</button><button data-v="s">MCU story order</button></div>
-    <div class="seg" id="kind" role="group" aria-label="Type"><button data-v="">All</button><button data-v="Movie">Movies</button><button data-v="Series">Series</button></div>
-    <div class="seg" id="show" role="group" aria-label="Status"><button data-v="">Everything</button><button data-v="left">Not watched</button><button data-v="seen">Watched</button></div>
+<main>
+  <div id="imp" hidden><div class="w"><p></p><button class="btn" id="impY">Add them here</button><button class="btn k" id="impN">Ignore</button></div></div>
+  <div class="w">
+    <div id="on" hidden><span></span><button id="clear">Show everything</button></div>
+    <div id="list"></div>
+    <p id="empty" hidden>Nothing matches. Try another word or show everything.</p>
+    <section class="move">
+      <h2>Move your progress</h2>
+      <p>Progress stays in this browser. Copy your progress link and open it on another phone or computer to carry it over.</p>
+      <button class="btn" id="copy">Copy my progress link</button><button class="btn k hold" id="reset">Hold to start over</button>
+    </section>
+    <footer>Story order is approximate because some events overlap. Keyboard: / to find, R to spin, S to swipe, U to undo. This is a personal fan page with no link to Marvel, and every drawing on it is original.</footer>
   </div>
-  <div id="list"></div>
-  <p id="empty" hidden>Nothing matches those filters.</p>
-
-  <section class="move">
-    <h2>Move your progress</h2>
-    <p>Progress stays in this browser. Copy your progress link and open it on another phone or computer to carry it over.</p>
-    <button class="btn y" id="copy">Copy my progress link</button>
-    <button class="btn k hold" id="reset">Hold to start over</button>
-  </section>
-  <footer>Story order is approximate because some events overlap. Keyboard: / to search, R to spin, S to swipe, U to undo. This is a personal fan page with no link to Marvel.</footer>
 </main>
 
-<dialog id="spinD" aria-label="Spin for a title">
-  <div class="reel"><div id="strip"></div></div>
-  <div class="res"><p id="spinM"></p></div>
-  <div class="act"><button class="btn y" id="sAgain">Spin again</button><button class="btn" id="sGo">Show it in the list</button><button class="btn r" id="sMark">Mark as watched</button><button class="btn k" data-close>Close</button></div>
+<nav id="dock" aria-label="Tools">
+  <button id="home"><svg class="i" viewBox="0 0 24 24"><path d="M3 21V11h6v10M9 21V4h7v17M16 21v-8h5v8M1 21h22"/></svg>City</button>
+  <button id="find"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L22 22"/></svg>Find</button>
+  <button id="deck"><svg class="i" viewBox="0 0 24 24"><path d="M9 3h11v16H9zM6 6L3 7l3 14 9 1"/></svg>Swipe</button>
+  <button id="spin" class="hl"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01" stroke-width="3.4" stroke-linecap="square"/></svg>Pick for me</button>
+</nav>
+
+<dialog id="findD" aria-label="Find and filter">
+  <div class="dh"><h2>Find a title</h2><button data-close>Close</button></div>
+  <input type="search" id="q" placeholder="Type a name or a year" aria-label="Search" autocomplete="off" enterkeyhint="search">
+  <fieldset class="opt"><legend>Order</legend><div class="seg" id="view"><button data-v="r">Release order</button><button data-v="s">MCU story order</button></div></fieldset>
+  <fieldset class="opt"><legend>Type</legend><div class="seg" id="kind"><button data-v="">All</button><button data-v="Movie">Movies</button><button data-v="Series">Series</button></div></fieldset>
+  <fieldset class="opt"><legend>Status</legend><div class="seg" id="show"><button data-v="">Everything</button><button data-v="left">Not watched</button><button data-v="seen">Watched</button></div></fieldset>
+  <button class="btn" id="res"></button>
 </dialog>
 
-<dialog id="deckD" aria-label="Swipe mode">
-  <div class="dh"><p id="dN"></p><button class="btn k" data-close>Finish</button></div>
+<dialog id="spinD" aria-label="Pick for me">
+  <div class="dh"><h2>Pick for me</h2><button data-close>Close</button></div>
+  <div id="reel"><div id="strip"></div></div>
+  <p id="spinM" role="status"></p>
+  <div class="act"><button class="btn k" id="sAgain">Spin again</button><button class="btn" id="sMark">Watched it</button></div>
+</dialog>
+
+<dialog id="deckD" aria-label="Swipe">
+  <div class="dh"><p id="dN"></p><button data-close>Finish</button></div>
   <div id="pile"></div>
-  <div class="act"><button class="btn" id="dNo">Not yet</button><button class="btn k" id="dUn">Undo</button><button class="btn y" id="dYes">Watched it</button></div>
-  <p class="hint">Swipe right if you watched it, left if you have not. Arrow keys work too.</p>
+  <div class="act"><button class="btn k" id="dNo">Not yet</button><button class="btn k s" id="dUn">Undo</button><button class="btn" id="dYes">Watched it</button></div>
+  <p class="hint">Swipe right if you watched it, left if you have not.</p>
 </dialog>
 
 <div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
-<div id="ban" role="status" hidden><div class="big" id="bt"></div></div>
+<div id="ban" role="status" hidden><div class="d" id="bt"></div></div>
 <div id="tip" hidden></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 <script src="data.js"></script>
+<script src="poster.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="city.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
