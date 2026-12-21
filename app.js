@@ -96,7 +96,7 @@ function draw() {
   const f = busyFilter(); let n = 0, any = false;
   $('eras').innerHTML = groups().map((g, gi) => {
     const isOpen = f || opened.has(g.n), rows = g.l.map(o => { n++; if (!match(o)) return ''; any = true; return !isOpen ? 'x' : `<label class="it" for="c${o.i}" data-i="${o.i}">${pic(o)}<span><b>${esc(o.t)}</b><small>${info(o)}</small></span><button class="inf" aria-label="Details for ${esc(o.t)}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 6.6v2"/></svg></button><input type="checkbox" id="c${o.i}" ${seen.has(o.id) ? 'checked' : ''} ${out(o) ? '' : 'disabled'} aria-label="Watched ${esc(o.t)}"></label>` }).join('');
-    return rows && `<section class="era" data-g="${gi}"><h2><button class="eh" aria-expanded="${!!isOpen}">${g.n}<span></span><i></i></button></h2>${isOpen ? `<div>${rows}</div>${f ? '' : '<button class="hold"></button>'}` : ''}</section>` }).join('');
+    return rows && `<section class="era" data-g="${gi}"><h2><button class="eh" aria-expanded="${!!isOpen}"><b>${g.n}</b><span></span>${f ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5l8 8 8-8"/></svg>'}<i></i></button></h2>${isOpen ? `<div>${rows}</div>${f ? '' : '<button class="hold"></button>'}` : ''}</section>` }).join('');
   $('empty').hidden = any; for (const k of ['view', 'kind', 'show']) $(k).value = ui[k];
   $('snd').textContent = ui.snd ? 'Turn sound off' : 'Turn sound on'; stats();
 }
