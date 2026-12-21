@@ -100,7 +100,7 @@ dialog[open]{display:flex;flex-direction:column;gap:18px;animation:rise .34s var
 .pt b{font:900 40px/.9 Display,"Arial Narrow",sans-serif;text-transform:uppercase;overflow-wrap:break-word}.pt span{font-weight:700;font-size:max(13px,calc(19 * var(--u)))}
 #deckD{background:linear-gradient(#c40d18,#8d0711);justify-content:space-between}
 #pile,#pBig{--pw:min(82vw,calc((100svh - var(--st) - var(--sb) - 260px) / 1.5),420px);position:relative;width:var(--pw);height:calc(var(--pw) * 1.5);margin:auto}
-#posterD{justify-content:space-between}#mix{margin-left:auto;margin-right:10px}#posterD .btn{display:grid;place-items:center;text-align:center;color:var(--ink);text-decoration:none}#posterD .btn.k{color:#fff}
+#posterD{justify-content:space-between}#pBig{--pw:min(76vw,calc((100svh - var(--st) - var(--sb) - 290px) / 1.5),420px)}.own{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;-webkit-user-drag:none}#mix{margin-left:auto;margin-right:10px}#posterD .btn{display:grid;place-items:center;text-align:center;color:var(--ink);text-decoration:none}#posterD .btn.k{color:#fff}
 #pile .poster{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .4s var(--pop);box-shadow:0 14px 0 -4px rgba(40,0,4,.45)}
 #pile .drag{transition:none;cursor:grabbing}#pile .out{transition:transform .38s cubic-bezier(.5,0,.9,.6)}
 .poster em{position:absolute;z-index:2;top:9%;font:normal 900 calc(62 * var(--u))/1 Display,sans-serif;text-transform:uppercase;padding:calc(8 * var(--u)) calc(18 * var(--u));background:var(--yel);color:var(--ink);opacity:0;left:7%;transform:rotate(-8deg)}

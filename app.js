@@ -86,8 +86,20 @@ function stats() {
 }
 const match = o => { const q = $('q').value.trim().toLowerCase(); return !(q && !(o.t + ' ' + o.y).toLowerCase().includes(q) || ui.kind && (ui.kind === 'Movie') !== (o.k === 'Movie') || ui.show && seen.has(o.id) !== (ui.show === 'seen')) };
 let spy; const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && spy !== e.target.dataset.g) { spy = e.target.dataset.g; all('#sky button').forEach((b, k) => b.classList.toggle('at', k == spy)) } }, { rootMargin: '-25% 0px -70% 0px' });
+/* the viewer's own pictures: kept in this browser's storage, never uploaded */
+const own = {}, face = o => own[o.id] ? `<img class="own" src="${own[o.id]}" alt="" draggable="false">` : Poster(o);
+const thumb = b => { const o = L[b.dataset.p]; b.innerHTML = own[o.id] ? face(o) : Poster(o).split('<div')[0].replace('0 0 400 600', '40 10 318 415') };
+const store = (mode, f) => new Promise((ok, no) => { const q = indexedDB.open('mwl-pictures', 1); q.onupgradeneeded = () => q.result.createObjectStore('p'); q.onerror = () => no(q.error); q.onsuccess = () => { const t = q.result.transaction('p', mode), r = f(t.objectStore('p')); t.oncomplete = () => { q.result.close(); ok(r) }; t.onerror = t.onabort = () => { q.result.close(); no(t.error) } } });
+const hold = (id, buf) => { if (own[id]) URL.revokeObjectURL(own[id]); if (buf) own[id] = URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' })); else delete own[id] };
+const redo = o => all(`.th[data-p="${o.i}"]`).forEach(thumb);
+(async () => { try { const ks = [], q = await store('readonly', s => { const c = s.openCursor(); c.onsuccess = () => { const k = c.result; if (k) { ks.push([k.key, k.value]); k.continue() } } }); ks.forEach(([k, v]) => hold(k, v)); L.forEach(o => own[o.id] && redo(o)) } catch {} })();
+async function shrink(file) {
+  const u = URL.createObjectURL(file), im = new Image(); im.src = u;
+  try { await im.decode(); const k = Math.min(1, 700 / im.naturalWidth, 1050 / im.naturalHeight), c = document.createElement('canvas'); c.width = Math.max(1, im.naturalWidth * k); c.height = Math.max(1, im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .84)); return await b.arrayBuffer() } finally { URL.revokeObjectURL(u) }
+}
+
 /* posters in the list are drawn only when they come near the screen */
-const lazy = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { lazy.unobserve(e.target); e.target.innerHTML = Poster(L[e.target.dataset.p]).split('<div')[0].replace('0 0 400 600', '40 10 318 415') } }, { rootMargin: '700px 0px' });
+const lazy = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { lazy.unobserve(e.target); thumb(e.target) } }, { rootMargin: '700px 0px' });
 function draw() {
   const G = groups(), most = Math.max(...G.map(g => g.l.length)); let n = 0, found = 0;
   $('sky').innerHTML = G.map((g, i) => `<button data-g="${i}" style="--h:${22 + g.l.length / most * 62}%"><i></i></button>`).join('');
@@ -206,7 +218,7 @@ function spin() {
   const l = pool(); spinT.forEach(clearTimeout); spinT = []; if (!l.length) return $('spinD').close();
   if (!$('spinD').open) overlay($('spinD'));
   won = l[Math.random() * l.length | 0]; const N = 26, row = Array.from({ length: N }, () => l[Math.random() * l.length | 0]); row[N - 3] = won;
-  const s = $('strip'); s.className = ''; s.innerHTML = row.map((o, k) => `<div class="poster" style="--k:${k}">${Poster(o)}</div>`).join(''); $('spinM').textContent = `Choosing from ${l.length} you have not watched`;
+  const s = $('strip'); s.className = ''; s.innerHTML = row.map((o, k) => `<div class="poster" style="--k:${k}">${face(o)}</div>`).join(''); $('spinM').textContent = `Choosing from ${l.length} you have not watched`;
   ['sAgain', 'sMark'].forEach(i => $(i).disabled = true);
   const pw = s.firstElementChild.offsetWidth + 14, end = -(N - 3) * pw, dur = calm ? 1 : 3400; s.getAnimations().forEach(a => a.cancel());
   s.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${end - 22}px)`, offset: .94 }, { transform: `translateX(${end}px)` }], { duration: dur, easing: 'cubic-bezier(.1,.7,.12,1)', fill: 'forwards' });
@@ -219,8 +231,11 @@ $('sMark').onclick = e => { mark([won], true); const m = mid(e.currentTarget); h
 /* ---------- one title, large ---------- */
 let big; const official = o => 'https://www.imdb.com/find/?s=tt&q=' + encodeURIComponent(o.t.replace(/ S\d$/, '') + (/ S[2-9]$/.test(o.t) ? '' : ' ' + o.y));
 function showState() { const s = seen.has(big.id); $('pMark').textContent = s ? 'Mark as not watched' : 'Watched it'; $('pMark').classList.toggle('k', s); $('pMark').disabled = !out(big); if (!out(big)) $('pMark').textContent = 'Opens ' + big.w }
-function openPoster(o) { big = o; snd.tap(); $('pBig').innerHTML = `<div class="poster">${Poster(o)}</div>`; $('pOff').href = official(o); showState(); if (!$('posterD').open) overlay($('posterD')) }
+function openPoster(o) { big = o; snd.tap(); $('pBig').innerHTML = `<div class="poster">${face(o)}</div>`; $('pOff').href = official(o); $('pDel').hidden = !own[o.id]; $('pAdd').textContent = own[o.id] ? 'Change picture' : 'Use my own picture'; showState(); if (!$('posterD').open) overlay($('posterD')) }
 $('list').addEventListener('click', e => { const b = e.target.closest('.th'); if (b) { e.preventDefault(); openPoster(L[b.dataset.p]) } });
+$('pAdd').onclick = () => $('pFile').click();
+$('pFile').onchange = async e => { const f = e.target.files[0], o = big; e.target.value = ''; if (!f) return; try { const b = await shrink(f); await store('readwrite', s => s.put(b, o.id)); hold(o.id, b); navigator.storage?.persist?.().catch(() => {}); redo(o); snd.hit(4); if (big === o) openPoster(o) } catch { toast('That picture could not be saved', false) } };
+$('pDel').onclick = async () => { const o = big; try { await store('readwrite', s => s.delete(o.id)); hold(o.id); redo(o); openPoster(o) } catch { toast('That picture could not be removed', false) } };
 $('pMark').onclick = () => { const on = !seen.has(big.id), m = mid($('pBig')); mark([big], on); if (on) hit(m.x, m.y, 170); else snd.off(); showState() };
 
 /* ---------- swipe ---------- */
@@ -228,7 +243,7 @@ let dq = [], dh = [], busy = false;
 const card = () => $('pile').lastElementChild;
 function pile() {
   $('dN').textContent = dq.length ? `${dq.length} left to check` : 'That was the last one';
-  $('pile').innerHTML = dq.slice(0, 3).map((o, k) => `<div class="poster" style="transform:translateY(${k * -13}px) scale(${1 - k * .055}) rotate(${[0, 2.5, -2.5][k]}deg)">${Poster(o)}<em>Watched</em><em class="no">Not yet</em></div>`).reverse().join('') || '<div class="fin d">Every title is checked</div>';
+  $('pile').innerHTML = dq.slice(0, 3).map((o, k) => `<div class="poster" style="transform:translateY(${k * -13}px) scale(${1 - k * .055}) rotate(${[0, 2.5, -2.5][k]}deg)">${face(o)}<em>Watched</em><em class="no">Not yet</em></div>`).reverse().join('') || '<div class="fin d">Every title is checked</div>';
   ['dYes', 'dNo'].forEach(i => $(i).disabled = !dq.length); $('dUn').disabled = !dh.length;
 }
 function openDeck() { const p = new Set(pool()); dq = groups().flatMap(g => g.l).filter(o => p.has(o)); dh = []; pile(); overlay($('deckD')) }
