@@ -3,7 +3,7 @@
 A watch tracker for 214 Marvel movies and series, laid out as a bookshelf. Every title is a book: slide along the shelf, the book in front turns to show its cover, and its spine takes color once you mark it as watched.
 
 - Shelf: slide, fling or tap the spines, mark and rate the open book, or let the dice pick one
-- Lists: the MCU films from Iron Man to Secret Wars, every series, X-Men, one shelf for each other world, and one for each hero
+- Lists: one with everything by year, the MCU films from Iron Man to Secret Wars, every series, X-Men, one shelf for each other world, and one for each hero
 - Quick check: go through a list one cover at a time
 - Search, a diary with dates, ratings and totals
 - Covers: use your own pictures, many at a time. A file named after a title goes to that title

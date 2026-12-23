@@ -59,7 +59,7 @@ const WEAK = /^(the|of|and|in|a|on|to|with|&)$/i, lay = o => {
 const cover = o => own[o.id] ? `<div class="cv pic"><img src="${own[o.id]}" alt="" draggable="false"></div>` : `<div class="cv a${(o.v * 3 + (o.v >> 3)) % 8}" style="${col(o)}"><i></i><u>${o.y}</u><b style="font-size:${lay(o).z}cqw">${lay(o).h}</b><span>${o.k}</span></div>`;
 const IC = { back: '<path d="M15 4l-8 8 8 8"/>', down: '<path d="M5 9l7 7 7-7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', info: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/>', dice: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01" stroke-width="2.8"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', star: '<path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17l-5.200 2.8 1-5.9L3.500 9.800l5.900-.8z"/>' };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
-const strip = l => `<span class="mini">${l.map(o => `<i class="${isOn(o) ? 'on' : out(o) ? '' : 'soon'}" style="height:${o.hh}%;${isOn(o) ? col(o) : ''}"></i>`).join('')}</span>`;
+const strip = l => `<span class="mini${l.length > 110 ? ' many' : ''}">${l.map(o => `<i class="${isOn(o) ? 'on' : out(o) ? '' : 'soon'}" style="height:${o.hh}%;${isOn(o) ? col(o) : ''}"></i>`).join('')}</span>`;
 const stars = o => `<div class="stars" data-i="${o.i}" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map(n => `<button data-a="rate" data-n="${n}" aria-label="${n} of 5" class="${(log[o.id]?.r || 0) >= n ? 'on' : ''}">${ic('star')}</button>`).join('')}</div>`;
 
 /* ---------- pages ---------- */
@@ -189,7 +189,7 @@ function rate(o, n) { const r = log[o.id]?.r === n ? 0 : n; log[o.id] = { ...log
 let cur = null; const D = $('#sheet'), inSheet = html => { const e = $('#toast'), show = D.contains(e) && !e.hidden; document.body.append(e); D.innerHTML = html; if (show) D.append(e) }; // the message with Undo lives inside the open sheet, so it has to survive a redraw
 const imdb = o => 'https://www.imdb.com/find/?s=tt&q=' + encodeURIComponent(o.t.replace(/ S\d$/, '') + (/ S[2-9]$/.test(o.t) ? '' : ' ' + o.y));
 function fill() {
-  const o = cur, on = isOn(o), ls = LS.filter(l => l.all.includes(o));
+  const o = cur, on = isOn(o), ls = [...LS.filter(l => l.id !== 'every' && l.all.includes(o)), LID.every];
   inSheet(`<div class="grab"></div><button class="gl rd x" data-a="shut" aria-label="Close">${ic('x')}</button><div class="top"><div class="cb">${cover(o)}</div><div><h2 tabindex="-1" autofocus>${ti(o.t)}</h2><p>${sub(o)}</p></div></div>
   ${!out(o) ? `<span class="btn off">Opens ${o.w}</span>` : on ? `${stars(o)}<label class="ln">Watched on<input type="date" id="wd" max="${TODAY}" value="${log[o.id]?.d || ''}"></label>` : `<button class="btn cc" style="${col(o)}" data-a="mark" data-i="${o.i}">Mark as watched</button>`}
   <a class="ln" href="${imdb(o)}" target="_blank" rel="noopener">Open on IMDb</a><button class="ln" data-a="pic">${own[o.id] ? 'Change my cover picture' : 'Use my own cover picture'}</button>${own[o.id] ? '<button class="ln" data-a="unpic">Remove my cover picture</button>' : ''}${on ? `<button class="ln bad" data-a="unmark" data-i="${o.i}">Mark as not watched</button>` : ''}
