@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Marvel watch list</title>
-<meta name="claude:search" content="Marvel watch list and checklist: one flat black tower on red with 212 windows, one for each movie or series. Mark a title as watched and its window lights up. Slide along the windows to see titles, get a random pick, swipe through cards, search and filter a list grouped by years. Also: MCU watch order tracker.">
+<meta name="claude:search" content="Marvel watch list as a bookshelf: every movie and series is a book, slide along the shelf and the book in front turns to show its cover, and its spine takes color once watched. Separate shelves for the MCU films, all series, X-Men, every other film universe and each hero. Ratings, watch dates, random pick, quick check, search and stats, on black with a Liquid Glass tab bar. Similar to Letterboxd or Trakt.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="description" content="Tick off 212 Marvel movies and series in release order and light up the city.">
-<meta name="theme-color" content="#d5121d">
+<meta name="description" content="214 Marvel movies and series on one shelf. Slide, turn a book, and watch the shelf take color.">
+<meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,53 +16,17 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="v-tower">
-<section id="tower" class="view">
-  <div class="top"><h1>Marvel watch list</h1><p id="count"><b></b> <span></span></p></div>
-  <div id="stage"><svg id="svg" viewBox="-60 0 448 500" preserveAspectRatio="xMidYMax meet" role="img" aria-label="A tower with one window for each title"></svg></div>
-  <div class="next"><button id="nx"><span>Up next</span><b></b></button><div><button class="btn" id="did">Watched it</button><button class="btn k" id="pick">Pick for me</button></div></div>
-</section>
-
-<section id="list" class="view" hidden>
-  <div id="imp" hidden><p></p><button class="btn" id="impY">Add them here</button><button class="btn k" id="impN">Ignore</button></div>
-  <div class="find">
-    <input type="search" id="q" placeholder="Search titles or years" aria-label="Search" autocomplete="off" enterkeyhint="search">
-    <div><select id="view" aria-label="Order"><option value="r">Released</option><option value="s">Story</option></select><select id="kind" aria-label="Type"><option value="">All types</option><option value="Movie">Movies</option><option value="Series">Series</option></select><select id="show" aria-label="Status"><option value="">All</option><option value="left">To watch</option><option value="seen">Watched</option></select></div>
-  </div>
-  <div id="eras"></div>
-  <p id="empty" hidden>Nothing matches. Try another word or change the filters.</p>
-  <div class="more">
-    <button id="copy">Copy my progress link</button>
-    <button id="snd"></button>
-    <button id="reset" class="hold">Hold to start over</button>
-    <p>Progress and your own pictures stay in this browser. The progress link carries what you watched to another device, without pictures. Story order is approximate. Personal fan page, no link to Marvel.</p>
-  </div>
-</section>
-
-<section id="swipe" class="view" hidden>
-  <p id="dN"></p>
-  <div id="pile"></div>
-  <div class="act"><button class="btn k" id="dNo">Not yet</button><button class="btn k s" id="dUn">Undo</button><button class="btn" id="dYes">Watched it</button></div>
-</section>
-
-<nav id="dock" aria-label="Main">
-  <button data-v="tower"><svg viewBox="0 0 24 24"><path d="M4 22V11h4V5h3V1h2v4h3v6h4v11h-6v-4h-4v4z"/></svg>Tower</button>
-  <button data-v="list"><svg viewBox="0 0 24 24"><path d="M3 4h4v4H3zM9 5h12v2H9zM3 10h4v4H3zM9 11h12v2H9zM3 16h4v4H3zM9 17h12v2H9z"/></svg>List</button>
-  <button data-v="swipe"><svg viewBox="0 0 24 24"><path d="M9 2h12v17H9zM3 6h4v15h10v2H3z"/></svg>Swipe</button>
-</nav>
-
-<dialog id="sheet" aria-labelledby="sT">
-  <div class="sh"><div id="sP" hidden></div><div><h2 id="sT" tabindex="-1" autofocus></h2><p id="sI"></p></div><button id="sX" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button></div>
-  <button class="btn" id="sM"></button>
-  <a class="ln" id="sL" target="_blank" rel="noopener">Open on IMDb</a>
-  <button class="ln" id="sA"></button>
-  <button class="ln" id="sD">Remove my picture</button>
-  <input type="file" id="sF" accept="image/*" hidden>
-</dialog>
-
-<div id="tag" hidden></div>
-<div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
+<body>
+<main id="main"></main>
+<nav id="gbar" class="gbar" aria-label="Main"></nav>
+<dialog id="sheet"></dialog>
+<dialog id="quick" aria-label="Quick check"></dialog>
+<div id="toast" role="status" hidden><span></span><button data-a="undo">Undo</button></div>
+<input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="files" accept="image/*" multiple hidden>
+<input type="file" id="bk" hidden>
 <script src="data.js"></script>
+<script src="vendor/liquidbar.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
