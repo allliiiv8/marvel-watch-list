@@ -11,7 +11,7 @@ h2:focus-visible,#qn:focus-visible{outline:0!important}:focus{outline:0}:focus-v
 h1,h2,h3{font-weight:800;font-stretch:112%;letter-spacing:-.025em;line-height:1.06}
 svg.i{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #main{max-width:820px;margin:auto;padding:calc(var(--st) + 14px) 20px calc(var(--foot) + 30px);min-height:100svh}
-.gbar{z-index:7;--liquid-glass-bottom:var(--bo);--liquid-glass-plain:#232325;max-width:26rem!important}
+.gbar{z-index:7;--liquid-glass-bottom:calc(var(--bo) - var(--gap,0px));--liquid-glass-plain:#232325;max-width:26rem!important}
 
 /* controls */
 .gl{background:var(--gl);box-shadow:var(--gs);-webkit-backdrop-filter:blur(14px) saturate(1.8);backdrop-filter:blur(14px) saturate(1.8);color:var(--fg)}
@@ -37,6 +37,7 @@ svg.i{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-
 .cv.pic{padding:0;background:#1a191d}.cv img{width:100%;height:100%;object-fit:cover}
 
 /* shelf */
+.app,.app #main{min-height:100lvh}.app .v-shelf{height:100lvh}
 .v-shelf{height:100svh;min-height:560px!important;padding-bottom:0!important;overflow:hidden}
 .shelf{height:100%;display:flex;flex-direction:column}
 .shelf header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px}
@@ -48,7 +49,8 @@ svg.i{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-
 #map .mini{padding-bottom:7px;border-bottom:0}#map i{position:relative;max-width:22px}#map .at::after{content:"";position:absolute;left:50%;bottom:-7px;width:max(100%,6px);height:3px;border-radius:2px;background:#fff;transform:translateX(-50%)}
 #stage{flex:1;min-height:0;margin-inline:-20px;position:relative;perspective:1100px;perspective-origin:50% 46%;touch-action:pan-y;cursor:grab;overflow:hidden;outline-offset:-4px}
 #stage::before{content:"";position:absolute;inset:auto 0 0;height:20px;background:linear-gradient(#0b0b0d,#1b1a1f)}
-#books{position:absolute;left:50%;bottom:0;width:0;height:100%;transform-style:preserve-3d}
+/* the wrapper needs a transform of its own: without one Safari drops the perspective and draws every book flat */
+#books{position:absolute;left:50%;bottom:0;width:0;height:100%;transform-style:preserve-3d;transform:translateZ(0)}
 .bk{position:absolute;bottom:0;left:calc(var(--bw)/-2);width:var(--bw);height:var(--bh);transform-style:preserve-3d;transform-origin:50% 100%;will-change:transform}
 .bk>div{position:absolute;top:0;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .f{left:0;width:100%;transform:translateZ(calc(var(--t)/2))}

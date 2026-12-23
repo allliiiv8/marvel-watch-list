@@ -310,12 +310,17 @@ function ask(h, p, yes) { cur = null; inSheet(`<div class="grab"></div><h2 tabin
 addEventListener('hashchange', incoming); addEventListener('storage', e => { if (e.key === 'mwl-seen' || e.key === 'mwl-log') { seen = new Set(load('mwl-seen', [])); log = load('mwl-log', {}); render(true) } });
 
 /* ---------- the Liquid Glass bar ---------- */
+/* On the Home Screen, iOS leaves the foot of the screen out until the page is as tall as the screen, and the bar hangs above a black strip.
+   The style sheet makes every page that tall there; if the bar still sits too high, --gap brings it down to the foot of the page */
+const APP = navigator.standalone === true || matchMedia('(display-mode:standalone)').matches, root = document.documentElement; root.classList.toggle('app', APP);
+const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;inset:0 auto 0 0;width:1px;visibility:hidden;pointer-events:none'; document.body.append(probe);
+const foot = () => { const h = $('#main').offsetHeight, v = probe.offsetHeight; root.style.setProperty('--gap', (APP && h === screen.height && v < h ? h - v : 0) + 'px') };
 let bar = null, gt = 0;
-function glass(ms = 0) { if (!bar) return; const end = Date.now() + ms; clearTimeout(gt); (function go() { bar.refresh(); if (Date.now() < end) gt = setTimeout(go, 50) })() }
+function glass(ms = 0) { foot(); if (!bar) return; const end = Date.now() + ms; clearTimeout(gt); (function go() { bar.refresh(); if (Date.now() < end) gt = setTimeout(go, 50) })() }
 { const I = p => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90" viewBox="-4.95 -0.7 33.9 25.4" color="#000">${p}</svg>`), F = 'fill="currentColor"', L = 'fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round"';
   const tabs = [['Shelf', `<rect x="2.500" y="3" width="5.200" height="18.500" rx="1.700" ${F}/><rect x="9" y="6.500" width="4.600" height="15" rx="1.600" ${F}/><rect x="14.900" y="3.700" width="5" height="18.200" rx="1.700" ${F} transform="rotate(-13 17.400 21.900)"/>`], ['Lists', `<rect x="2.500" y="3.500" width="19" height="4.600" rx="1.700" ${F}/><rect x="2.500" y="10" width="19" height="4.600" rx="1.700" ${F}/><rect x="2.500" y="16.500" width="12.500" height="4.600" rx="1.700" ${F}/>`], ['Search', `<circle cx="10.400" cy="10.400" r="6.700" ${L}/><path d="M15.600 15.600l5.200 5.200" ${L}/>`], ['Stats', `<rect x="2.800" y="12" width="4.900" height="9.300" rx="1.700" ${F}/><rect x="9.600" y="3" width="4.900" height="18.300" rx="1.700" ${F}/><rect x="16.400" y="7.700" width="4.900" height="13.600" rx="1.700" ${F}/>`]].map(([label, p]) => ({ label, icon: I(p) }));
-  try { bar = LiquidBar.createTabBar($('#gbar'), { tabs, selected: 0, scheme: 'dark', tint: '#FF4A50', bottom: 'var(--bo)', backdrop: () => [$('#main')], onSelect: i => requestAnimationFrame(() => setTimeout(goTab, 0, i)), onReselect: () => { if (page) ACT.back(); else if (tab === 'shelf') { const n = S.l.indexOf(next(S.l)); if (n >= 0) S.go(n) } else scrollTo({ top: 0, behavior: CALM ? 'auto' : 'smooth' }) } }) } catch (e) { console.warn(e) } }
+  try { bar = LiquidBar.createTabBar($('#gbar'), { tabs, selected: 0, scheme: 'dark', tint: '#FF4A50', backdrop: () => [$('#main')], onSelect: i => requestAnimationFrame(() => setTimeout(goTab, 0, i)), onReselect: () => { if (page) ACT.back(); else if (tab === 'shelf') { const n = S.l.indexOf(next(S.l)); if (n >= 0) S.go(n) } else scrollTo({ top: 0, behavior: CALM ? 'auto' : 'smooth' }) } }) } catch (e) { console.warn(e) } }
 
-render(); incoming(); document.fonts?.ready.then(() => S?.fit?.());
+new ResizeObserver(() => glass()).observe(probe); render(); incoming(); document.fonts?.ready.then(() => S?.fit?.());
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
