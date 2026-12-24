@@ -1,27 +1,27 @@
+/* Marvel watch list. The titles and the lists are in data.js */
 {
-const $ = s => document.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], root = document.documentElement;
 const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches, FINE = matchMedia('(hover:hover) and (pointer:fine)').matches, EASE = 'cubic-bezier(.22,.8,.24,1)';
-const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), ti = t => esc(t).replace(/Vol\. /g, 'Vol.&#160;').replace(/\S*-\S*/g, '<nobr>$&</nobr>');
 const load = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f } catch { return f } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
-const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, TODAY = day();
-const MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), nice = d => { const [y, m, a] = d.split('-'); return `${MON[m - 1]} ${+a}, ${y}` };
-const away = d => Math.round((Date.parse(d + 'T12:00') - Date.parse(TODAY + 'T12:00')) / 864e5);
+const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; let TODAY = day();
+const MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), away = d => Math.round((Date.parse(d + 'T12:00') - Date.parse(TODAY + 'T12:00')) / 864e5);
 
 /* ---------- titles and lists ---------- */
-/* two close tones, one deep tone for the cut shapes, and the ink that reads on them */
-const PAL = [['#E3222B', '#D81A45', '#960A20', '#fff'], ['#FF8A1F', '#FF6B2C', '#CC4400', '#1c0a00'], ['#FFCB2E', '#FFB515', '#F08A00', '#1d1200'], ['#14C2A0', '#0FB0B0', '#008078', '#001512'], ['#2866F2', '#2450DE', '#102E9C', '#fff'], ['#8F48F7', '#7A38E6', '#4B1AA8', '#fff'], ['#FF5C9E', '#FF4A86', '#D22B74', '#20000f'], ['#8FD42F', '#74C83A', '#43981F', '#0c1500'], ['#1FB6F0', '#2AA0F5', '#0F6CC4', '#00101a']];
-const T = TITLES.map(([t, y, k, d, w], i) => ({ i, id: `${t} (${y})`, t, y, k, d, w, c: null }));
-const LS = LISTS.map(([id, name, sec, gs]) => ({ id, name, sec, g: gs.map(([n, l]) => ({ n, l: l.map(i => T[i]) })) }));
-LS.forEach(l => l.all = l.g.flatMap(g => g.l)); const LID = Object.fromEntries(LS.map(l => [l.id, l]));
-/* a book keeps one color everywhere: its phase in the MCU, otherwise its own world */
-{ let n = 0; const paint = (l, c) => l.forEach(o => { if (o.c === null) { o.c = c; o.v = n++ } }); LID.mcu.g.forEach((g, i) => paint(g.l, i)); LID.all.g.forEach((g, i) => paint(g.l, i)); [8, 8, 6, 7].forEach((c, i) => paint(LID.xmen.g[i].l, c)); LS.filter(l => l.sec === 'world').forEach((l, i) => l.g.forEach((g, k) => paint(g.l, (i * 4 + k * 3 + 3) % 9))) }
-T.forEach(o => { let h = 7; for (const c of o.id) h = (h * 31 + c.charCodeAt(0)) % 9973; o.r = h; o.hh = 86 + h % 5 * 3.5 });
-const out = o => !o.d || o.d <= TODAY, ready = T.filter(out), when = o => out(o) ? o.y : o.w, sub = o => `${o.k}, ${when(o)}`;
-let seen = new Set(load('mwl-seen', [])), log = load('mwl-log', {}), ui = { list: 'mcu', ...load('mwl-ui2', {}), at: {}, f: '' }, hist = [];
+const T = TITLES.map(([t, y, k, d, w], i) => {
+  const id = `${t} (${y})`; let c = ART.substr(i * 2, 2); if (c.length < 2) { let h = 7; for (const x of id) h = (h * 31 + x.charCodeAt(0)) % 9973; c = 'rntvgocswy'[h % 10] + 'abcdefghij'[(h / 10 | 0) % 10] }
+  return { i, id, t, y, k, d, w, a: `art s-${c[0]} k-${c[1]}` }
+});
+/* one color for each list on the Progress page */
+const TINT = ['#d9121f', '#e07a00', '#1660d8', '#0a8a8f', '#7a33d6', '#c2246e'], USE = '005123415230415203415203142503142503'; // which of the six each list takes, in the order of LISTS
+const LS = LISTS.map(([id, name, sec, gs], i) => { const g = gs.map(([n, l]) => ({ n, l: l.map(i => T[i]) })); return { id, name, sec, g, all: g.flatMap(x => x.l), c: TINT[USE[i] ?? i % 6] } }), LID = Object.fromEntries(LS.map(l => [l.id, l]));
+let seen = new Set(load('mwl-seen', [])), log = load('mwl-log', {}), ui = { list: 'mcu', ...load('mwl-first', {}), f: '' }, hist = [];
 if (!LID[ui.list]) ui.list = 'mcu';
-const keep = () => save('mwl-ui2', { list: ui.list }), isOn = o => seen.has(o.id);
-const tally = l => { const r = l.filter(out); return [r.filter(isOn).length, r.length] }, next = l => l.find(o => out(o) && !isOn(o));
-const count = l => { const [a, b] = tally(l); return b ? `${a} of ${b}` : 'Coming' };
+const keep = () => save('mwl-first', { list: ui.list }), isOn = o => seen.has(o.id), out = o => !o.d || o.d <= TODAY, next = l => l.find(o => out(o) && !isOn(o));
+const tally = l => { const r = l.filter(out); return [r.filter(isOn).length, r.length] }, count = l => { const [a, b] = tally(l); return !b ? 'Coming' : b > 1 && a === b ? `All ${b} watched` : `${a} of ${b}` };
+const told = l => count(l).replace(/^\d.*/, '$& watched');
+const exact = o => / \d+,/.test(o.w), sub = o => `${o.k}, ${out(o) ? o.y : o.w}`;
+const num = o => exact(o) ? [away(o.d), away(o.d) === 1 ? 'day' : 'days'] : /^\d+$/.test(o.w) ? [o.w, 'no date'] : [o.w.slice(0, 3), o.w.slice(-4)]; // how far off a title is: 20 days, Mar 2027, 2027
 
 /* ---------- your own pictures: kept in this browser, never uploaded ---------- */
 const own = {};
@@ -32,180 +32,210 @@ async function shrink(file) {
   const u = URL.createObjectURL(file), im = new Image(); im.src = u;
   try { await im.decode(); const k = Math.min(1, 700 / im.naturalWidth, 1050 / im.naturalHeight), c = document.createElement('canvas'); c.width = Math.max(1, im.naturalWidth * k); c.height = Math.max(1, im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .84)); return await b.arrayBuffer() } finally { URL.revokeObjectURL(u) }
 }
-
-(async () => { try { const ks = []; await store('readonly', s => { const c = s.openCursor(); c.onsuccess = () => { const k = c.result; if (k) { ks.push([k.key, k.value]); k.continue() } } }); ks.forEach(([k, v]) => hold(k, v)); if (ks.length) render(true) } catch {} })();
+const pics = (async () => { try { const ks = []; await store('readonly', s => { const c = s.openCursor(); c.onsuccess = () => { const k = c.result; if (k) { ks.push([k.key, k.value]); k.continue() } } }); ks.forEach(([k, v]) => hold(k, v)); return ks.length } catch { return 0 } })();
 /* pairs of [title, picture or null]: saved together, then drawn where they show */
 async function setPics(ps) {
   await store('readwrite', s => ps.forEach(([o, b]) => b ? s.put(b, o.id) : s.delete(o.id))); ps.forEach(([o, b]) => hold(o.id, b));
   if (cov) { ps.forEach(([o]) => { const c = $(`.cl[data-i="${o.i}"] .cw`); if (c) c.innerHTML = cover(o) }); $('#cl').textContent = tallyPics(); dock() } else { if (D.open && cur) fill(); render(true) }
 }
 
-/* ---------- drawing a book ---------- */
-const col = o => { const [a, b, d, k] = PAL[o.c ?? 0]; return `--c:${o.v % 2 ? b : a};--d:${d};--k:${k}` };
-/* letter widths of the cover face, in hundredths of an em: they give the largest size at which a title still fits */
-const LW = {}; "15 ,18'.:,23il,25I,27*,32f,33Jt,34r,35-,371,43z,44L,46s,47F,48?c,49Eey,502Tv,513o,5257Zgk,53abdhnpqux,5469,55PS,56B,574,58R,59KU,60CDY,61ANV,62HX,64GO,65Q,67&,73w,76M,83m,88W".split(',').forEach(g => [...g.slice(2)].forEach(c => LW[c] = +g.slice(0, 2)));
-const wide = t => [...t].reduce((a, c) => a + (LW[c] || 55), 0), ti = t => esc(t).replace(/\S*-\S*/g, '<nobr>$&</nobr>');
-/* every way to split a title over lines is tried once: the largest setting wins, and a line that ends on "the" or a number left alone counts against it */
-const WEAK = /^(the|of|and|in|a|on|to|with|&)$/i, lay = o => {
-  if (o.lay) return o.lay; const w = o.t.split(' '); let best;
+/* ---------- drawing a cover ---------- */
+const CH = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 &'’.:!?*-,/+()", WEAK = /^(THE|OF|AND|IN|A|ON|TO|&)$/, LONE = /^(\d|S\d|II|III|X)$/;
+const WC = [526, 510, 531, 530, 478, 421, 562, 534, 252, 447, 530, 434, 702, 538, 571, 496, 571, 524, 480, 481, 526, 500, 732, 513, 506, 486, 448, 389, 439, 446, 437, 447, 448, 405, 437, 448, 124, 564, 206, 206, 223, 233, 264, 431, 373, 250, 223, 274, 524, 366, 366]; // letter widths of the cover face, in thousandths of an em
+const WB = [515, 490, 509, 506, 457, 399, 538, 509, 253, 440, 506, 422, 691, 513, 549, 479, 549, 503, 461, 466, 499, 481, 716, 493, 480, 469, 435, 366, 422, 432, 425, 432, 436, 388, 424, 436, 113, 550, 206, 201, 217, 222, 262, 417, 369, 240, 217, 275, 518, 377, 377]; // and of the face on the big card
+/* Every way to break a title into lines is tried once: the largest setting wins, and a line that ends on "the" or a number left alone counts against it.
+   z is the letter size as a share of the box width, for a box h times as high as it is wide */
+function lay(t, W, h, cap) {
+  const w = t.toUpperCase().split(' '), len = s => [...s].reduce((a, c) => a + 2 + (W[CH.indexOf(c)] ?? 560), 0) / 1000; let best;
   for (let m = 0; m < 1 << w.length - 1; m++) {
     const L = [[w[0]]]; w.forEach((x, i) => { if (i) m >> i - 1 & 1 ? L.push([x]) : L.at(-1).push(x) });
-    const W = L.map(l => wide(l.join(' '))), top = Math.max(...W), z = Math.min(31, 8350 / top, 64 / L.length); let c = z - (top - Math.min(...W)) / top * 2.5;
-    L.forEach((l, i) => { if (i < L.length - 1 && WEAK.test(l.at(-1))) c -= 3; if (l.slice(0, -1).some(x => x.endsWith(':'))) c -= 4; if (i && l.length < 2 && /^(\d|S\d|II|III|X)$/.test(l[0])) c -= 99 });
-    if (!best || c > best.c) best = { c, z, L }
+    const s = L.map(l => l.join(' ')), ws = s.map(len), top = Math.max(...ws), z = Math.min(cap, 1 / top, h / (.92 * L.length)); let q = z - (top - Math.min(...ws)) / top * .03;
+    L.forEach((l, i) => { if (i < L.length - 1 && WEAK.test(l.at(-1))) q -= .04; if (l.slice(0, -1).some(x => x.endsWith(':'))) q -= .05; if (i && l.length < 2 && LONE.test(l[0])) q -= 9 });
+    if (!best || q > best.q) best = { q, z, s }
   }
-  return o.lay = { z: best.z.toFixed(1), h: best.L.map(l => esc(l.join(' '))).join('<br>') }
-};
-const cover = o => own[o.id] ? `<div class="cv pic"><img src="${own[o.id]}" alt="" draggable="false"></div>` : `<div class="cv a${(o.v * 3 + (o.v >> 3)) % 8}" style="${col(o)}"><i></i><u>${o.y}</u><b style="font-size:${lay(o).z}cqw">${lay(o).h}</b><span>${o.k}</span></div>`;
-const IC = { back: '<path d="M15 4l-8 8 8 8"/>', down: '<path d="M5 9l7 7 7-7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', info: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/>', dice: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01" stroke-width="2.8"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', star: '<path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17l-5.200 2.8 1-5.9L3.500 9.800l5.900-.8z"/>' };
-const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
-const strip = l => `<span class="mini${l.length > 110 ? ' many' : ''}">${l.map(o => `<i class="${isOn(o) ? 'on' : out(o) ? '' : 'soon'}" style="height:${o.hh}%;${isOn(o) ? col(o) : ''}"></i>`).join('')}</span>`;
-const stars = o => `<div class="stars" data-i="${o.i}" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map(n => `<button data-a="rate" data-n="${n}" aria-label="${n} of 5" class="${(log[o.id]?.r || 0) >= n ? 'on' : ''}">${ic('star')}</button>`).join('')}</div>`;
+  return { z: Math.floor(best.z * 1000) / 1000, l: best.s.length, h: best.s.map(esc).join('<br>') }
+}
+const cover = o => { if (own[o.id]) return `<span class="cv pic"><img src="${own[o.id]}" alt="" draggable="false"></span>`; const x = o.c ||= lay(o.t, WC, .78, .4); return `<span class="cv ${o.a}" aria-hidden="true"><b style="--z:${x.z}">${x.h}</b></span>` };
+const big = o => { const x = o.b ||= lay(o.t, WB, .71, .36); return `<b class="big" style="--z:${x.z};--l:${x.l}">${x.h}</b>` };
+const IC = { back: '<path d="M15 4l-8 8 8 8"/>', down: '<path d="M5 9l7 7 7-7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', dice: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01" stroke-width="2.8"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', star: '<path d="M12 3.600l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 17l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z"/>' };
+const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+const tick = o => `<button class="ck" data-a="toggle" role="checkbox" aria-checked="${isOn(o)}" aria-label="Watched ${esc(o.t)}"></button>`;
+const share = l => { const [a, b] = tally(l); return a ? Math.max(2.5, a / b * 100).toFixed(1) : 0 }, bar = (l, tint) => `<span class="bar" data-bar="${l.id}" style="--p:${share(l.all)}%${tint ? `;--c:${l.c}` : ''}"><i></i></span>`;
+const five = o => [1, 2, 3, 4, 5].map(n => `<button data-a="rate" data-n="${n}" aria-label="${n} of 5" aria-pressed="${log[o.id]?.r === n}" class="${(log[o.id]?.r || 0) >= n ? 'on' : ''}">${ic('star')}</button>`).join(''), stars = o => `<div class="stars" data-i="${o.i}" role="group" aria-label="Your rating">${five(o)}</div>`;
+const seg = (names, i, act) => `<div class="seg" role="group" style="--n:${names.length};--i:${i}">${names.map((n, k) => `<button data-a="${act}" data-n="${k}" aria-pressed="${k === i}">${n}</button>`).join('')}</div>`;
 
-/* ---------- pages ---------- */
-const TABS = ['shelf', 'lists', 'search', 'stats']; let tab = 'shelf', page = null, cov = false, q = '';
-const row = o => `<div class="row" data-i="${o.i}"><button class="rw" data-a="open"><span class="tb">${cover(o)}</span><span class="tx"><b>${ti(o.t)}</b><small>${sub(o)}${log[o.id]?.r ? `, rated ${log[o.id].r} of 5` : ''}</small></span></button>${out(o) ? `<button class="ck" data-a="toggle" role="checkbox" aria-checked="${isOn(o)}" aria-label="Watched ${esc(o.t)}">${ic('check')}</button>` : ''}</div>`;
-const PAGES = {
-  shelf() {
-    const l = LID[ui.list];
-    return `<section class="shelf"><header><button class="pickl" data-a="lists" aria-label="Change shelf, now ${esc(l.name)}"><h1>${esc(l.name)}</h1>${ic('down')}</button><button class="gl rd" data-a="random" aria-label="Pick one for me">${ic('dice')}</button></header>
-    <p class="cnt" id="cnt"></p><div id="map" aria-hidden="true"></div>
-    <div id="stage" tabindex="0" role="group" aria-label="${esc(l.name)}, use the left and right arrow keys"><div id="books"></div></div><div class="plank"></div>
-    <div id="deskb"></div></section>`
+/* ---------- Watch: Up next, Coming, Progress ---------- */
+const WATCH = ['Up next', 'Coming', 'Progress'], SECT = [['main', 'Main'], ['world', 'Worlds'], ['hero', 'Heroes']], SHOW = [['', 'All'], ['left', 'To watch'], ['seen', 'Watched']];
+let tab = 0, part = 0, sect = 0, page = null, cov = false, q = '', full = false; // where you are: tab, part of Watch, part of Lists, open list, its covers, search text, the whole diary
+const WIDE = new Set(['every', 'all', 'story']), FIRST = ['xmen', 'raimi', 'street', 'verse', 'series', 'mcu', 'sony', 'amazing', 'blade', 'four', 'shield', 'young', 'dd', 'gr', 'pun', 'toons', 'home', 'hulk0', 'early'];
+/* Under the big card: the next title of every other list you started, the latest first, then a few lists to start. A list that only shares titles with the
+   main one does not count as started, no title shows twice, and the rows keep their places until the page is opened again */
+let held = null;
+function queue() {
+  const m = LID[ui.list], n = next(m.all), used = new Set(n ? [n] : []);
+  if (held?.m !== m) {
+    const base = new Set((WIDE.has(m.id) ? LID.mcu : m).all), worlds = new Set(LS.filter(l => l.sec === 'world' && l !== m).flatMap(l => l.all)), at = o => log[o.id]?.n || Date.parse(log[o.id]?.d) || 0, on = [], off = [];
+    for (const l of LS) {
+      if (l === m || WIDE.has(l.id) || !next(l.all)) continue; const mine = l.all.filter(o => isOn(o) && !base.has(o) && !(l.id === 'series' && worlds.has(o)));
+      if (mine.length >= (l.sec === 'hero' ? 3 : 1)) on.push([l, Math.max(...mine.map(at))]); else if (FIRST.includes(l.id)) off.push(l)
+    }
+    held = { m, on: on.sort((a, b) => b[1] - a[1]).map(x => x[0]), off: off.sort((a, b) => FIRST.indexOf(a.id) - FIRST.indexOf(b.id)), fresh: true }
+  }
+  const rows = ls => ls.map(l => ({ l, n: next(l.all) })).filter(x => x.n && !used.has(x.n) && used.add(x.n)), on = rows(held.on); let off = rows(held.off);
+  if (held.fresh) { off = off.slice(0, 4); held.off = off.map(x => x.l); held.fresh = false } return { m, n, on, off }
+}
+function hero(m, n) {
+  const o = n || m.all.filter(x => !out(x)).sort(byDate)[0]; if (!o) return `<section class="hero done" data-l="${m.id}"><div><h2>${ti(m.name)} is complete</h2><p>All ${m.all.length} watched</p></div><button class="btn" data-a="choose">Choose another list</button></section>`;
+  const [a, b] = n ? [] : num(o), side = n ? tick(o) : `<span class="left"><b>${a}</b>${b}</span>`, name = `aria-label="${esc(o.t)}, details"`;
+  return own[o.id] ? `<section class="hero own" data-l="${m.id}" data-i="${o.i}"><img src="${own[o.id]}" alt=""><button class="op" data-a="open" ${name}><span class="tb">${cover(o)}</span><span class="nm"><b>${ti(o.t)}</b><span class="st">${sub(o)}</span></span></button>${side}</section>`
+    : `<section class="hero wide ${o.a}" data-l="${m.id}" data-i="${o.i}"><button class="op" data-a="open" ${name}>${big(o)}<span class="st">${sub(o)}</span></button>${side}</section>`
+}
+const nx = ({ l, n }) => { const [a, b] = tally(l.all); return `<div class="nx" data-l="${l.id}" data-i="${n.i}"><button class="rw" data-a="open"><span class="tb">${cover(n)}</span><span class="tx"><b>${ti(n.t)}</b><small>${ti(l.name)}, ${a ? `${b - a} left` : `${b} title${b === 1 ? '' : 's'}`}</small>${a ? bar(l) : ''}</span></button>${tick(n)}</div>` };
+const byDate = (a, b) => a.d.localeCompare(b.d);
+const PANE = [
+  () => { const { m, n, on, off } = queue(); return `${hero(m, n)}<button class="ml" data-a="choose" aria-label="${esc(m.name)}, ${count(m.all)}. Choose another list"><span><b><span>${ti(m.name)}</span>${ic('down')}</b><small data-cnt="${m.id}">${count(m.all)}</small></span>${bar(m)}</button>${on.map(nx).join('')}${off.length ? `<h2 class="new">Start something new</h2>${off.map(nx).join('')}` : ''}<button class="btn gr more" data-a="tab" data-n="1">All lists</button>` },
+  () => {
+    const [f, ...r] = T.filter(o => !out(o)).sort(byDate); if (!f) return '<p class="none">Nothing new is announced right now.</p>'; const [a, b] = num(f), pic = own[f.id];
+    return `<button class="cd1 ${pic ? 'own' : 'wide ' + f.a}" data-a="open" data-i="${f.i}">${pic ? `<img src="${pic}" alt=""><span class="tb">${cover(f)}</span>` : ''}<span class="n"><b>${a}</b>${b}</span><span class="t"><b>${ti(f.t)}</b>${sub(f)}</span></button>${r.map(o => soon(o, ...num(o), exact(o) ? sub(o) : o.k)).join('')}`
   },
-  lists() {
-    const sec = (id, h) => `<section class="case"><h2>${h}</h2>${LS.filter(l => l.sec === id).map(l => `<button class="sh ${id}" data-a="list" data-l="${l.id}"><span class="hd"><b>${esc(l.name)}</b><small>${count(l.all)}</small></span>${strip(l.all)}</button>`).join('')}</section>`;
-    return `<h1 class="big">Lists</h1>${sec('main', 'Start here')}${sec('world', 'Worlds')}${sec('hero', 'Heroes')}`
+  () => {
+    const [a, b] = tally(T), rows = f => LS.filter(l => f(l) && l.id !== 'every').map(l => [l, ...tally(l.all)]).filter(x => x[2]).sort((x, y) => !x[1] - !y[1]).map(([l, x, y]) => `<button class="pr" data-a="list" data-l="${l.id}"><span><b>${ti(l.name)}</b><small class="${x === y ? 'all' : ''}">${count(l.all)}</small></span>${bar(l, true)}</button>`).join('');
+    return `<p class="sum"><b>${a}</b>of ${b} watched</p>${rows(l => l.sec !== 'hero')}<h2 class="new">Heroes</h2>${rows(l => l.sec === 'hero')}`
+  }
+];
+/* a row with a date in front: titles to come, and the diary */
+const soon = (o, a, b, s, more = '') => `<button class="cm" data-a="open" data-i="${o.i}"><span class="n"><b>${a}</b>${b}</span><span class="tx"><b>${ti(o.t)}</b><small>${s}</small>${more}</span><span class="tb">${cover(o)}</span></button>`;
+
+/* ---------- the other pages ---------- */
+const card = (l, n) => `<button class="lc" data-a="list" data-l="${l.id}"><span class="fan" style="--k:${n}">${l.all.slice(0, n).map(o => `<span class="tb">${cover(o)}</span>`).join('')}</span><span class="nm"><b>${ti(l.name)}</b><small>${count(l.all)}</small></span>${bar(l)}</button>`;
+const cards = i => { const l = LS.filter(x => x.sec === SECT[i][0]); return i ? `<div class="duo">${l.map(x => card(x, 2)).join('')}</div>` : l.map(x => card(x, 4)).join('') };
+const about = o => sub(o) + (isOn(o) && log[o.id]?.r ? `<span class="rt" role="img" aria-label="rated ${log[o.id].r} of 5">${ic('star')}${log[o.id].r}</span>` : '');
+const row = o => `<div class="row" data-i="${o.i}"><button class="rw" data-a="open"><span class="tb">${cover(o)}</span><span class="tx"><b>${ti(o.t)}</b><small>${about(o)}</small></span></button>${out(o) ? tick(o) : exact(o) ? `<span class="in"><b>${num(o)[0]}</b>${num(o)[1]}</span>` : ''}</div>`;
+const hit = o => !ui.f || isOn(o) === (ui.f === 'seen'), some = g => g.l.filter(out).length;
+const inside = g => g.l.filter(hit).map(row).join('') + (ui.f || !some(g) ? '' : `<button class="hold" data-hold="${LID[page].g.indexOf(g)}">${holdText(g)}</button>`), holdText = g => { const [a, b] = tally(g.l); return a === b ? 'Hold to clear' : 'Hold to mark all' };
+let folds = []; // which groups of the open list are open
+const unfold = (l, o) => { const n = o || next(l.all), k = Math.max(0, l.g.findIndex(g => g.l.includes(n))); return l.g.map((g, i) => !!ui.f || l.all.length <= 14 || i === k) };
+const groups = l => l.g.map((g, i) => g.l.some(hit) ? `<section class="grp" data-g="${i}"><h2><button class="gh" data-a="fold" aria-expanded="${folds[i]}"><b>${esc(g.n)}</b><small>${count(g.l)}</small>${ic('down')}</button></h2><div class="gb">${folds[i] ? inside(g) : ''}</div></section>` : '').join('') || `<p class="none">${ui.f === 'seen' ? 'Nothing watched here yet.' : 'You have watched all of it.'}</p>`;
+const head = (h, more = '') => `<div class="hd"><h1>${h}</h1>${more}</div>`, backB = more => `<div class="nav"><button class="rd" data-a="back" aria-label="Back">${ic('back')}</button>${more}</div>`;
+const VIEW = {
+  watch: () => `${head(WATCH[part], `<button class="rd" id="luck" data-a="random" aria-label="Pick one for me" ${part ? 'hidden' : ''}>${ic('dice')}</button>`)}${seg(WATCH, part, 'part')}<div id="pane">${PANE[part]()}</div>`,
+  lists: () => `${head('Lists')}${seg(SECT.map(x => x[1]), sect, 'sect')}<div id="pane">${cards(sect)}</div>`,
+  search: () => `${head('Search')}<input type="search" id="q" placeholder="Title or year" aria-label="Search" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(q)}"><div id="found">${found()}</div>`,
+  me() {
+    const rated = T.filter(o => isOn(o) && log[o.id]?.r), k = n => tally(T.filter(o => o.k === n)), mv = k('Movie'), sr = k('Series'), avg = rated.length ? (rated.reduce((s, o) => s + log[o.id].r, 0) / rated.length).toFixed(1) : 0;
+    const di = T.filter(o => isOn(o) && log[o.id]?.d).sort((x, y) => log[y.id].d.localeCompare(log[x.id].d) || (log[y.id].n || 0) - (log[x.id].n || 0)), line = o => { const [y, m, d] = log[o.id].d.split('-'), r = log[o.id].r; return soon(o, +d, MON[m - 1] + (y === TODAY.slice(0, 4) ? '' : ' ' + y), sub(o), r ? `<span class="s" role="img" aria-label="rated ${r} of 5">${[1, 2, 3, 4, 5].map(n => ic('star', n <= r ? 'on' : '')).join('')}</span>` : '') };
+    return `${head('Me')}<dl class="facts"><div><dt>Movies</dt><dd>${mv[0]}<small>of ${mv[1]}</small></dd></div><div><dt>Series</dt><dd>${sr[0]}<small>of ${sr[1]}</small></dd></div><div><dt>Average rating</dt><dd>${avg}<small>${avg ? 'of 5' : 'rated so far'}</small></dd></div></dl>
+    <section class="sec di"><h2>Diary</h2>${di.length ? (full ? di : di.slice(0, 12)).map(line).join('') : '<p class="fine">Titles you mark from now on show up here with their date.</p>'}${!full && di.length > 12 ? `<button class="btn gr more" data-a="diary">Show all ${di.length}</button>` : ''}</section>
+    <section class="sec"><h2>Your data</h2><div class="set"><button data-a="covers">Use my own cover pictures</button>${self === top ? '<button data-a="backup">Save a backup file</button><button data-a="restore">Load a file</button><button data-a="copy">Copy my progress link</button>' : ''}<button class="hold bad" data-hold="reset">Hold to start over</button></div><p class="fine">Progress, ratings, dates and your pictures stay in this browser. A backup file holds all of it, and Load a file brings it back here or on another phone. The link carries only what you watched and rated. Personal fan page, no link to Marvel.</p></section>`
   },
   list() {
-    const l = LID[page], f = ui.f, hit = o => !f || isOn(o) === (f === 'seen'), any = l.all.some(hit);
-    return `<div class="nav"><button class="gl rd" data-a="back" aria-label="Back">${ic('back')}</button><button class="btn gl" data-a="covers">Covers</button></div><h1 class="big">${esc(l.name)}</h1><p class="lead">${count(l.all)} watched</p>${strip(l.all)}
-    <div class="acts"><button class="btn" data-a="onshelf">Open on shelf</button><button class="btn gl" data-a="quick" ${next(l.all) ? '' : 'disabled'}>Quick check</button></div>
-    <div class="seg" role="group" aria-label="Show">${[['', 'All'], ['left', 'To watch'], ['seen', 'Watched']].map(([v, n]) => `<button data-a="filter" data-v="${v}" aria-pressed="${f === v}">${n}</button>`).join('')}</div>
-    ${l.g.map((g, gi) => { const r = g.l.filter(hit), [a, b] = tally(g.l); return r.length ? `<section class="grp"><div class="gh"><h2>${esc(g.n)}</h2>${b ? `<button class="hold" data-hold="${gi}">${a === b ? 'Hold to clear' : 'Hold to mark all'}</button>` : ''}</div>${r.map(row).join('')}</section>` : '' }).join('')}${any ? '' : `<p class="none">${f === 'seen' ? 'Nothing watched here yet.' : 'You have watched all of it.'}</p>`}`
+    const l = LID[page], [, b] = tally(l.all), first = ui.list === page;
+    return `${backB('<button class="tx1" data-a="covers">Covers</button>')}<h1>${ti(l.name)}</h1><p class="cnt" data-told="${l.id}">${told(l.all)}</p>${bar(l)}
+    <div class="acts"><button class="btn" data-a="quick" ${next(l.all) ? '' : 'disabled'}>Quick check</button>${b ? `<button class="btn gr" data-a="lead" ${first ? 'disabled' : ''}>${first ? 'First in Up next' : 'Put first in Up next'}</button>` : ''}</div>
+    ${seg(SHOW.map(x => x[1]), SHOW.findIndex(x => x[0] === ui.f), 'filter')}<div id="pane">${groups(l)}</div>`
   },
-  covers() {
-    return `<div class="nav"><button class="gl rd" data-a="back" aria-label="Back">${ic('back')}</button></div><h1 class="big">Covers</h1><p class="lead" id="cl">${esc(tallyPics())}</p>
-    <div class="grid">${LID[page].all.map((o, n) => `<button class="cl" data-a="cell" data-n="${n}" data-i="${o.i}"><span class="cw">${cover(o)}</span><b>${ti(o.t)}</b></button>`).join('')}</div><div id="dock"></div>`
-  },
-  search() { return `<h1 class="big">Search</h1><input type="search" id="q" placeholder="Title or year" aria-label="Search" autocomplete="off" enterkeyhint="search" value="${esc(q)}"><div id="found">${found()}</div>` },
-  stats() {
-    const [a, b] = tally(T), rated = Object.entries(log).filter(([k, v]) => v.r && seen.has(k)), k = n => tally(T.filter(o => n.includes(o.k)));
-    const diary = T.filter(o => isOn(o) && log[o.id]?.d).sort((x, y) => log[y.id].d.localeCompare(log[x.id].d) || (log[y.id].n || 0) - (log[x.id].n || 0)), avg = rated.length ? (rated.reduce((s, [, v]) => s + v.r, 0) / rated.length).toFixed(1) : null, mv = k(['Movie']), sr = k(['Series']);
-    return `<h1 class="big">Stats</h1><p class="huge">${a}<span>of ${b} watched</span></p>${strip([...ready].sort((x, y) => isOn(y) - isOn(x) || x.c - y.c))}
-    <dl class="facts"><div><dt>Movies</dt><dd>${mv[0]}<small>of ${mv[1]}</small></dd></div><div><dt>Series</dt><dd>${sr[0]}<small>of ${sr[1]}</small></dd></div><div><dt>Average rating</dt><dd>${avg ?? '0'}<small>${avg ? 'of 5' : 'rated'}</small></dd></div></dl>
-    <section class="grp"><div class="gh"><h2>Diary</h2></div>${diary.length ? diary.slice(0, 30).map(o => `<button class="di" data-a="open" data-i="${o.i}"><span>${nice(log[o.id].d)}</span><b>${ti(o.t)}</b><small>${log[o.id].r ? log[o.id].r + ' of 5' : ''}</small></button>`).join('') : '<p class="none">Titles you mark from now on show up here with their date.</p>'}</section>
-    <section class="grp"><div class="gh"><h2>Your data</h2></div><div class="set"><button data-a="covers">Use my own cover pictures</button>${self === top ? '<button data-a="backup">Save a backup file</button><button data-a="restore">Load a file</button><button data-a="copy">Copy my progress link</button>' : ''}<button class="hold bad" data-hold="reset">Hold to start over</button></div><p class="fine">Progress, ratings, dates and your pictures stay in this browser. A backup file holds all of it, and Load a file brings it back here or on another phone. The link carries only what you watched and rated. Personal fan page, no link to Marvel.</p></section>`
-  }
+  covers: () => `${backB('')}<h1>Covers</h1><p class="cnt" id="cl">${esc(tallyPics())}</p><div class="grid">${LID[page].all.map((o, n) => `<button class="cl" data-a="cell" data-n="${n}" data-i="${o.i}"><span class="cf"><span class="cw">${cover(o)}</span></span><b>${ti(o.t)}</b></button>`).join('')}</div>`
 };
+/* "spiderman", "x men" and "shield" all find their titles */
+const plain = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
 function found() {
-  const s = q.trim().toLowerCase(), r = s ? T.filter(o => (o.t + ' ' + o.y).toLowerCase().includes(s)) : [];
-  if (s) return r.length ? `<p class="lead">${r.length} title${r.length > 1 ? 's' : ''}</p>` + r.map(row).join('') : '<p class="none">No title matches that. Try one word from the name, or a year.</p>';
-  const c = T.filter(o => !out(o)).sort((a, b) => a.d.localeCompare(b.d));
-  return `<section class="grp"><div class="gh"><h2>Coming up</h2></div>${c.map(o => `<button class="cu" data-a="open" data-i="${o.i}"><span class="tb">${cover(o)}</span><span class="tx"><b>${ti(o.t)}</b><small>${o.k}, ${o.w}</small></span>${/ \d+,/.test(o.w) ? `<span class="dd"><b>${away(o.d)}</b>days</span>` : ''}</button>`).join('')}</section>`
+  const x = q.trim(), w = x.split(/\s+/).map(plain).filter(Boolean), new_ = [...LID.every.all].reverse(), all = [...new_.filter(out), ...new_.filter(o => !out(o)).reverse()], r = !x ? all : !w.length ? [] : all.filter(o => { const t = plain(o.t); return t.includes(w.join('')) || w.every(k => t.includes(k) || k.length > 1 && o.y.startsWith(k)) });
+  return r.length ? `<p class="lead">${r.length} title${r.length === 1 ? '' : 's'}</p>${r.map(row).join('')}` : '<p class="none">No title matches that. Try one word from the name, or a year.</p>'
 }
 function render(quiet) {
-  const y = scrollY, v = page ? cov ? 'covers' : 'list' : tab, M = $('#main'), f = document.activeElement?.id === 'q'; if (quiet && f) { $('#found').innerHTML = found(); return }
-  M.className = 'v-' + v; M.innerHTML = PAGES[v](); if (v === 'shelf') shelf(); if (cov) dock(); if (quiet) scrollTo(0, y); glass()
+  const y = scrollY, v = page ? cov ? 'covers' : 'list' : ['watch', 'lists', 'search', 'me'][tab], M = $('#main'); if (!quiet) held = null;
+  if (quiet && document.activeElement?.id === 'q') $('#found').innerHTML = found(); else { M.className = 'v-' + v; M.innerHTML = VIEW[v](); $('#dock').hidden = !cov; if (cov) dock() }
+  if (quiet) scrollTo(0, y); $$('#tabs button').forEach((b, i) => i === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'))
 }
-function show(dir) { $('#toast').hidden = true; render(); scrollTo(0, 0); if (!CALM && dir !== undefined) $('#main').animate([{ opacity: 0, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASE }); glass(340) }
-function goTab(i) { const from = TABS.indexOf(tab), was = page; tab = TABS[i]; page = null; cov = false; show(was ? -1 : Math.sign(i - from)); bar?.update({ selected: i, position: i }) }
-/* one level down: a list, or the covers of a list. Each remembers how far its parent was scrolled */
-history.scrollRestoration = 'manual'; let up = []; const push = () => { try { history.pushState({ deep: up.length }, '') } catch {} };
-function goList(id) { up = [{ y: scrollY }]; page = id; ui.f = ''; show(1); push() }
-function goCovers(id) { up.push({ y: scrollY, l: page }); page = id; cov = true; swap = false; at = Math.max(0, LID[id].all.findIndex(o => !own[o.id])); show(1); push() }
-function back() { const u = up.pop(); page = u?.l || null; cov = false; show(-1); scrollTo(0, u?.y || 0) }
-addEventListener('popstate', () => { if ($('#sheet').open) shut(); else if (page) back() });
+const enter = (e, d) => { if (!CALM && e) e.animate([{ opacity: 0, transform: `translateX(${d * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASE }) };
+function show(d) { hush(); render(); scrollTo(0, 0); if (d !== undefined) enter($('#main'), d) }
+/* another part of the same page: the switch slides, only what is under it changes */
+function turn(b, n, d, html) { const g = b.parentNode; g.style.setProperty('--i', n); $$('button', g).forEach((e, k) => e.setAttribute('aria-pressed', k === n)); hush(); scrollTo(0, 0); $('#pane').innerHTML = html; enter($('#pane'), d) }
 
-/* ---------- the shelf: books turn as they reach the middle ---------- */
-let S = null; const TURN = 11; // degrees the open book keeps, so its spine still shows
-function shelf() {
-  const l = LID[ui.list], n = l.all.length, start = ui.at[l.id] ?? Math.max(0, l.all.indexOf(next(l.all)));
-  const at = Math.max(0, Math.min(n - 1, start)); if (S) S.dead = true;
-  const s = S = { l: l.all, x: at, to: at, v: 0, els: new Map(), cur: -1, raf: 0, t: 0, held: false };
-  const G = $('#stage'), B = $('#books'), Mp = $('#map'); let bw, bh, W0 = 40;
-  const fit = () => { const was = bh; bh = Math.min(G.clientHeight - 26, 620); bw = Math.min(bh * .655, G.clientWidth - 152); bh = bw / .655; W0 = Math.round(Math.max(40, Math.min(56, bh * .1))); B.style.cssText = `--bw:${bw}px;--bh:${bh}px;--t:${W0}px`; if (was && Math.abs(was - bh) > 2) { s.els.forEach(e => e.remove()); s.els.clear() } draw() };
-  const spine = o => { const z = (bh * o.hh / 100 - 92) / (wide(o.t) / 100 * .95); return z < 12.5 ? ' class="two"' : ` style="font-size:${Math.min(W0 * .44, z).toFixed(1)}px"` };
-  const make = i => { const o = s.l[i], e = document.createElement('div'); e.className = 'bk' + (isOn(o) ? ' on' : out(o) ? '' : ' soon'); e.dataset.i = i; e.style.cssText = col(o) + `;--h:${o.hh / 100}`; e.innerHTML = `<div class="f">${cover(o)}</div><div class="sp s${o.v % 4}"><i></i><b${spine(o)}>${ti(o.t)}</b><u>${o.y}</u></div><div class="r"></div>`; B.append(e); s.els.set(i, e); return e };
-  const draw = () => {
-    const half = Math.ceil(G.clientWidth / 2 / (W0 + 3)) + 2, a = Math.max(0, Math.floor(s.x - half)), b = Math.min(n - 1, Math.ceil(s.x + half));
-    for (const [i, e] of s.els) if (i < a - 3 || i > b + 3) { e.remove(); s.els.delete(i) }
-    for (let i = a; i <= b; i++) {
-      const e = s.els.get(i) || make(i), d = i - s.x, m = Math.min(1, Math.abs(d)), u = m * m * (3 - 2 * m), r = (TURN + (90 - TURN) * u) * Math.PI / 180, first = bw / 2 + W0 / 2 + 15, X = Math.sign(d) * (m * first + Math.max(0, Math.abs(d) - 1) * (W0 + 3));
-      const o = s.l[i], hs = 1 - (1 - o.hh / 100) * u; // the open book stands at full height
-      e.style.transform = `translate3d(${X.toFixed(1)}px,0,${(-(bw / 2) * Math.sin(r) - W0 / 2 * Math.cos(r) + 34 * (1 - u)).toFixed(1)}px) rotateY(${(TURN + (90 - TURN) * u).toFixed(2)}deg) scaleY(${hs.toFixed(3)})`; e.style.zIndex = 100 - Math.round(Math.abs(d) * 2); const flat = u > .992; if (e.flat !== flat) { e.flat = flat; e.firstElementChild.style.visibility = flat ? 'hidden' : '' }
-    }
-    const c = Math.max(0, Math.min(n - 1, Math.round(s.x))); if (c !== s.cur) { if (s.cur >= 0 && (s.held || Mp.on)) buzz(); s.cur = c; ui.at[l.id] = c; under(); mark_() }
-  };
-  const tick = t => {
-    s.raf = 0; if (s.dead) return; const h = Math.min(.032, (t - s.t) / 1000 || .016) / 2; s.t = t;
-    for (let k = 0; k < 2; k++) { s.v += ((s.to - s.x) * (s.held ? 900 : 150) - s.v * (s.held ? 60 : 23)) * h; s.x += s.v * h }
-    if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; draw(); return } draw(); s.raf = requestAnimationFrame(tick)
-  };
-  const run = () => { if (CALM) { s.x = s.to; s.v = 0; draw() } else if (!s.raf) { s.t = performance.now(); s.raf = requestAnimationFrame(tick) } };
-  s.go = (i, now) => { s.to = Math.max(0, Math.min(n - 1, i)); if (now) { s.x = s.to; s.v = 0; draw() } else run() };
-  s.redo = () => { for (const [i, e] of s.els) { const o = s.l[i]; e.classList.toggle('on', isOn(o)) } under(); map() };
-  const under = () => { const o = s.l[s.cur], g = l.g.find(g => g.l.includes(o)); $('#deskb').innerHTML = `<p aria-live="polite">${own[o.id] ? `${esc(o.t)}, ${o.y}` : isOn(o) ? `Watched${log[o.id]?.d ? ' ' + nice(log[o.id].d) : ''}` : `${o === next(l.all) ? 'Up next, ' : ''}${esc(g.n)}, number ${s.cur + 1}`}</p><div>${!out(o) ? `<span class="btn off">${/ \d+,/.test(o.w) ? `Opens in ${away(o.d)} days` : 'Opens ' + o.w}</span>` : isOn(o) ? stars(o) : `<button class="btn cc" style="${col(o)}" data-a="mark" data-i="${o.i}">Mark as watched</button>`}<button class="gl rd" data-a="open" data-i="${o.i}" aria-label="Details for ${esc(o.t)}">${ic('info')}</button></div>`; $('#cnt').textContent = count(l.all) + ' watched' };
-  const map = () => { $('#map').innerHTML = strip(s.l); mark_() }, mark_ = () => { const m = $$('#map i'); m.forEach((e, i) => e.classList.toggle('at', i === s.cur)) };
-  /* finger on the shelf */
-  let p = null, moved = false; const STEP = 74;
-  G.onpointerdown = e => { if (e.button) return; moved = false; p = { id: e.pointerId, x: e.clientX, y: e.clientY, from: s.x, t: e.timeStamp, l: e.clientX, v: 0 } };
-  G.onpointermove = e => { if (!p || e.pointerId !== p.id) return; const dx = e.clientX - p.x; if (!p.on) { if (Math.abs(e.clientY - p.y) > 10) moved = true; if (Math.abs(dx) < 7) return; p.on = moved = true; p.x = e.clientX; p.from = s.x; G.setPointerCapture(p.id); s.held = true; return } const dt = Math.max(1, e.timeStamp - p.t); p.v = p.v * .6 + (e.clientX - p.l) / dt * .4; p.l = e.clientX; p.t = e.timeStamp; let to = p.from - (e.clientX - p.x) / STEP; if (to < 0) to *= .3; if (to > n - 1) to = n - 1 + (to - n + 1) * .3; s.to = to; run() };
-  const end = e => { if (!p) return; const k = p; p = null; s.held = false; if (k.on) s.go(Math.round(s.to - (e.timeStamp - k.t < 90 ? k.v : 0) * 260 / STEP)) };
-  const tap = e => { const b = !moved && e.target.closest('.bk'); if (!b) return; const i = +b.dataset.i; if (i === s.cur) open(s.l[i]); else s.go(i) };
-  G.onclick = tap; G.addEventListener('touchend', e => { if (!moved && e.cancelable) { e.preventDefault(); tap(e) } }); // a finger acts at once, and no late click can land on the sheet that just opened
-  G.onpointerup = end; G.onpointercancel = e => { moved = true; end(e) };
-  G.onkeydown = e => { if (e.key === 'ArrowRight') s.go(Math.round(s.to) + 1); else if (e.key === 'ArrowLeft') s.go(Math.round(s.to) - 1); else if (e.key === 'Enter') open(s.l[s.cur]); else return; e.preventDefault() };
-  let wh = 0; G.onwheel = e => { if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); wh += e.deltaX; if (Math.abs(wh) > 46) { s.go(Math.round(s.to) + Math.sign(wh)); wh = 0 } };
-  const scrub = e => { const r = Mp.getBoundingClientRect(), w = $('#map .mini').lastElementChild.getBoundingClientRect().right - r.left; s.go(Math.round((e.clientX - r.left) / w * n - .5)) };
-  Mp.onpointerdown = e => { Mp.setPointerCapture(e.pointerId); Mp.on = true; scrub(e) }; Mp.onpointermove = e => { if (Mp.on) scrub(e) }; Mp.onpointerup = Mp.onpointercancel = () => Mp.on = false;
-  s.fit = fit; map(); fit(); new ResizeObserver(() => { if (!s.dead && G.isConnected) fit() }).observe(G)
+/* ---------- moving between pages ---------- */
+/* one level down is a list, or the covers of a list. Each step remembers where its parent was */
+history.scrollRestoration = 'manual'; let up = [], skip = false;
+const push = () => { try { history.pushState({ deep: up.length }, '') } catch {} }, here = () => ({ y: scrollY, page, cov, folds, f: ui.f });
+const unwind = () => { const n = history.state?.deep; if (n) { skip = true; history.go(-n) } }; // the steps behind the page go too, so a swipe back finds nothing stale
+function goTab(i) { const d = page ? -1 : Math.sign(i - tab); up = []; tab = i; page = null; cov = false; full = false; ui.f = ''; show(d); unwind() }
+function goList(id, o) {
+  up.push(here()); page = id; cov = false; ui.f = ''; folds = unfold(LID[id], o); show(1); push();
+  const r = o && $(`.row[data-i="${o.i}"]`); if (r) { r.scrollIntoView({ block: 'center' }); r.classList.add('hit') }
 }
-function random() { const l = S.l.map((o, i) => [o, i]).filter(([o, i]) => out(o) && !isOn(o) && i !== S.cur); if (!l.length) return toast('Nothing left to pick on this shelf', false); S.go(l[Math.random() * l.length | 0][1]) }
+function goCovers(id) { up.push(here()); page = id; cov = true; swap = false; at = Math.max(0, LID[id].all.findIndex(o => !own[o.id])); show(1); push() }
+function back(still) { const u = up.pop(); if (!u) return; page = u.page; cov = u.cov; folds = u.folds; ui.f = u.f; show(still ? undefined : -1); scrollTo(0, u.y) }
+addEventListener('popstate', e => { if (skip) { skip = false; return } if (D.open) return shut(); if (Q.open) return Q.close(); if ((e.state?.deep || 0) < up.length) back(e.hasUAVisualTransition) });
 
 /* a light tap under the finger: iPhones give one when a switch flips */
 let hap; const buzz = () => { try { if (navigator.vibrate) return navigator.vibrate(8); if (!hap) { hap = document.createElement('label'); hap.setAttribute('aria-hidden', 'true'); hap.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; hap.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.append(hap) } hap.click() } catch {} };
 
 /* ---------- marking ---------- */
-let tt, tu; function toast(t, u = true) { tu = typeof u === 'function' ? u : null; const h = $('dialog[open]') || document.body, e = $('#toast'); h.append(e); e.firstElementChild.textContent = t; e.lastElementChild.hidden = !u; e.hidden = false; if (!CALM) e.animate([{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: EASE }); clearTimeout(tt); tt = setTimeout(() => e.hidden = true, 4200) }
-function mark(l, on, o = {}) {
-  l = l.filter(x => out(x) && isOn(x) !== on); if (!l.length) return l;
-  const full = LS.map(x => { const [a, b] = tally(x.all); return b && a === b }), was = l.map(x => log[x.id]);
-  l.forEach(x => { if (on) { seen.add(x.id); if (l.length === 1 && o.date !== false) log[x.id] = { ...log[x.id], d: TODAY, n: Date.now() } } else { seen.delete(x.id); if (log[x.id]) { delete log[x.id] } } });
-  if (!o.un) hist.push({ l, on, was }); save('mwl-seen', [...seen]); save('mwl-log', log); fresh(l);
-  if (!o.un) buzz(); if (on && !o.un && o.date !== false) { const d = LS.find((x, i) => { const [a, b] = tally(x.all); return b > 2 && a === b && !full[i] }); if (d) setTimeout(() => toast(`${d.name} is complete`, false), 700) } return l
+/* the message at the foot of the page: with Undo, and with stars right after a title is marked */
+let tt, tu; const stay = ms => { clearTimeout(tt); tt = setTimeout(hush, ms) };
+let bye = null; function hush() { clearTimeout(tt); const e = $('#toast'); if (e.hidden || bye) return; if (CALM) return e.hidden = true; bye = e.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 180, easing: 'ease-in' }); bye.onfinish = () => { bye = null; e.hidden = true } }
+function toast(t, u = true, o = null) {
+  tu = typeof u === 'function' ? u : null; const e = $('#toast'), s = $('.stars', e), fresh = e.hidden || !!bye; if (bye) { bye.cancel(); bye = null } ($('dialog[open]') || document.body).append(e); $('#toast p span').textContent = t; $('#toast p button').hidden = !u;
+  s.hidden = !o; if (o) { s.dataset.i = o.i; s.innerHTML = five(o) } e.hidden = false; if (!CALM && fresh) e.animate([{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: EASE }); stay(o ? 6000 : 4200)
 }
-function undo() { const h = hist.pop(); $('#toast').hidden = true; if (!h) return; mark(h.l, !h.on, { un: true }); if (!h.on) { h.l.forEach((x, i) => { if (h.was[i]) log[x.id] = h.was[i] }); save('mwl-log', log); fresh(h.l) } }
+function mark(l, on, o = {}) {
+  TODAY = day();   l = l.filter(x => out(x) && isOn(x) !== on); if (!l.length) return l;
+  const full = LS.map(x => { const [a, b] = tally(x.all); return b && a === b }), was = l.map(x => log[x.id]);
+  l.forEach(x => { if (on) { seen.add(x.id); if (l.length === 1 && o.date !== false) log[x.id] = { ...log[x.id], d: TODAY, n: Date.now() } } else { seen.delete(x.id); delete log[x.id] } });
+  if (!o.un) hist.push({ l, on, was }); save('mwl-seen', [...seen]); save('mwl-log', log); fresh(l);
+  if (!o.un) buzz(); if (on && !o.un && o.date !== false) { const d = LS.find((x, i) => { const [a, b] = tally(x.all); return b > 2 && a === b && !full[i] }); if (d) { const n = hist.length; setTimeout(() => { if (hist.length === n && !Q.open) toast(`${d.name} is complete`, true, l.length === 1 && !D.open ? l[0] : null) }, 700) } } return l
+}
+function undo() { const h = hist.pop(); hush(); if (!h) return; mark(h.l, !h.on, { un: true }); h.l.forEach((x, i) => { if (h.was[i]) log[x.id] = h.was[i]; else delete log[x.id] }); save('mwl-log', log); fresh(h.l) }
 /* change what is on screen in place */
 function fresh(l) {
-  if (tab === 'shelf' && !page) { S.redo(); if (!CALM) l.forEach(o => { const e = S.els.get(S.l.indexOf(o)); if (e && isOn(o)) e.classList.add('pop'), setTimeout(() => e.classList.remove('pop'), 700) }) }
-  else if (page && ui.f) render(true);
-  else { l.forEach(o => $$(`.row[data-i="${o.i}"] .ck`).forEach(e => e.setAttribute('aria-checked', isOn(o)))); if (page) { const x = LID[page]; $('.lead').textContent = count(x.all) + ' watched'; $('#main>.mini').outerHTML = strip(x.all); $$('.hold').forEach(b => { const [a, c] = tally(x.g[b.dataset.hold].l); b.textContent = a === c ? 'Hold to clear' : 'Hold to mark all' }) } else if (tab !== 'search') render(true) }
-  if ($('#sheet').open && cur) fill()
+  if (cov) return; l.forEach(o => { $$(`#main [data-i="${o.i}"] .ck`).forEach(e => e.setAttribute('aria-checked', isOn(o))); $$(`.row[data-i="${o.i}"] small`).forEach(e => e.innerHTML = about(o)) });
+  if (page) {
+    const x = LID[page]; if (ui.f) $('#pane').innerHTML = groups(x); else $$('.grp').forEach(e => { const g = x.g[e.dataset.g]; $('small', e.firstElementChild).textContent = count(g.l); const h = $$('.hold', e)[0]; if (h) h.textContent = holdText(g) });
+    $('.acts .btn').disabled = !next(x.all)
+  } else if (tab === 0 && part === 0) later(); else if (tab !== 2) render(true);
+  $$('#main [data-cnt]').forEach(e => e.textContent = count(LID[e.dataset.cnt].all)); $$('#main [data-told]').forEach(e => e.textContent = told(LID[e.dataset.told].all)); $$('#main [data-bar]').forEach(e => e.style.setProperty('--p', share(LID[e.dataset.bar].all) + '%')); if (D.open && cur) fill()
 }
-function rate(o, n) { const r = log[o.id]?.r === n ? 0 : n; log[o.id] = { ...log[o.id], r }; save('mwl-log', log); $$(`.stars[data-i="${o.i}"]`).forEach(e => $$('button', e).forEach((b, i) => { b.classList.toggle('on', i < r); if (!CALM && i < r) b.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 320, delay: i * 35, easing: EASE }) })); if (tab === 'stats' || page) render(true) }
+/* Up next: a marked title stays for a moment with its tick, then the next one takes its place. Rows that keep their title are not touched, a finger may be on them */
+let wait = 0; const later = () => { clearTimeout(wait); wait = setTimeout(moveOn, CALM ? 0 : 800) }, keyOf = e => e.dataset.l || e.className;
+function moveOn() {
+  if (tab || page || part) return; const P = $('#pane'), t = document.createElement('div'); t.innerHTML = PANE[0](); const now = [...t.children], keys = new Set(now.map(keyOf)), f = document.activeElement?.closest?.('#pane [data-l]')?.dataset.l;
+  [...P.children].forEach(e => { if (!keys.has(keyOf(e))) e.remove() }); const old = new Map([...P.children].map(e => [keyOf(e), e])); let c = P.firstElementChild;
+  for (const e of now) {
+    const o = old.get(keyOf(e)), first = o && o === c; if (first) c = c.nextElementSibling;
+    if (o && o.dataset.i === e.dataset.i) { if (!first) P.insertBefore(o, c); const x = $('.tx', o), y = $('.tx', e); if (x && x.textContent !== y.textContent) x.innerHTML = y.innerHTML } else { P.insertBefore(e, c); o?.remove(); if (e.dataset.l) enter(e, 1) }
+  }
+  if (f && !P.contains(document.activeElement)) $(`#pane [data-l="${f}"] .ck`)?.focus({ preventScroll: true })
+}
+function rate(o, n) {
+  const r = log[o.id]?.r === n ? 0 : n; log[o.id] = { ...log[o.id], r }; save('mwl-log', log);
+  $$(`.stars[data-i="${o.i}"]`).forEach(e => $$('button', e).forEach((b, i) => { b.classList.toggle('on', i < r); b.setAttribute('aria-pressed', i + 1 === r); if (!CALM && i < r) b.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 320, delay: i * 35, easing: EASE }) }));
+  $$(`.row[data-i="${o.i}"] small`).forEach(e => e.innerHTML = about(o)); if (tab === 3 && !page) render(true); if (!$('#toast').hidden && !bye) stay(2600)
+}
 
 /* ---------- a title ---------- */
-let cur = null; const D = $('#sheet'), inSheet = html => { const e = $('#toast'), show = D.contains(e) && !e.hidden; document.body.append(e); D.innerHTML = html; if (show) D.append(e) }; // the message with Undo lives inside the open sheet, so it has to survive a redraw
-const imdb = o => 'https://www.imdb.com/find/?s=tt&q=' + encodeURIComponent(o.t.replace(/ S\d$/, '') + (/ S[2-9]$/.test(o.t) ? '' : ' ' + o.y));
+let cur = null, lucky = false; const D = $('#sheet'), Q = $('#quick');
+const inSheet = html => { const e = $('#toast'), on = D.contains(e) && !e.hidden && !bye; document.body.append(e); D.innerHTML = html; if (on) D.append(e) }; // the message with Undo lives inside the open sheet, so it has to survive a redraw
+const imdb = o => 'https://www.imdb.com/find/?s=tt&q=' + encodeURIComponent(o.t.replace(/ S\d$/, '') + (/ S[2-9]$/.test(o.t) ? '' : ' ' + o.y)), TOP = `<div class="grab"></div><button class="rd x" data-a="shut" aria-label="Close">${ic('x')}</button>`;
+const dated = o => log[o.id]?.d ? 'Watched on' : 'When did you watch it?';
 function fill() {
-  const o = cur, on = isOn(o), ls = [...LS.filter(l => l.id !== 'every' && l.all.includes(o)), LID.every];
-  inSheet(`<div class="grab"></div><button class="gl rd x" data-a="shut" aria-label="Close">${ic('x')}</button><div class="top"><div class="cb">${cover(o)}</div><div><h2 tabindex="-1" autofocus>${ti(o.t)}</h2><p>${sub(o)}</p></div></div>
-  ${!out(o) ? `<span class="btn off">Opens ${o.w}</span>` : on ? `${stars(o)}<label class="ln">Watched on<input type="date" id="wd" max="${TODAY}" value="${log[o.id]?.d || ''}"></label>` : `<button class="btn cc" style="${col(o)}" data-a="mark" data-i="${o.i}">Mark as watched</button>`}
+  const o = cur, on = isOn(o), ls = [...LS.filter(l => l.id !== 'every' && l.all.includes(o)), LID.every], [a, b] = out(o) ? [] : num(o);
+  inSheet(`${TOP}<div class="top"><span class="tb">${cover(o)}</span><div><h2 tabindex="-1" autofocus>${ti(o.t)}</h2><p>${out(o) ? sub(o) : o.k}</p></div></div>
+  ${!out(o) ? `<p class="open"><span>Opens ${o.w}</span>${exact(o) ? `<span><b>${a}</b> ${b}</span>` : ''}</p>` : on ? `${stars(o)}<label class="ln">${dated(o)}<input type="date" id="wd" max="${TODAY}" value="${log[o.id]?.d || ''}"></label>` : `<button class="btn" data-a="mark" data-i="${o.i}">Mark as watched</button>${lucky ? '<button class="btn gr" data-a="random">Pick another</button>' : ''}`}
   <a class="ln" href="${imdb(o)}" target="_blank" rel="noopener">Open on IMDb</a><button class="ln" data-a="pic">${own[o.id] ? 'Change my cover picture' : 'Use my own cover picture'}</button>${own[o.id] ? '<button class="ln" data-a="unpic">Remove my cover picture</button>' : ''}${on ? `<button class="ln bad" data-a="unmark" data-i="${o.i}">Mark as not watched</button>` : ''}
-  <p class="inl">On these shelves</p><div class="chips">${ls.map(l => `<button class="gl" data-a="jump" data-l="${l.id}">${esc(l.name)}</button>`).join('')}</div>`)
+  <p class="on3">On these lists</p><div class="chips">${ls.map(l => `<button data-a="jump" data-l="${l.id}">${esc(l.name)}</button>`).join('')}</div>`)
 }
-function sheetUp(cls) { D.className = cls; $('#toast').hidden = true; if (!D.open) { D.showModal(); if (!CALM) D.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 420, easing: EASE }) } D.scrollTop = 0 }
-function open(o) { cur = o; fill(); sheetUp('') }
-function shut() { if (!D.open) return; const end = () => { document.body.append($('#toast')); D.close(); cur = null }; if (CALM) return end(); D.animate([{ transform: getComputedStyle(D).transform }, { transform: 'translateY(105%)' }], { duration: 240, easing: 'cubic-bezier(.5,0,.8,.5)' }).onfinish = end }
-D.addEventListener('cancel', e => { e.preventDefault(); shut() }); D.addEventListener('click', e => { if (e.target === D && e.clientY < D.getBoundingClientRect().top) shut() });
-D.addEventListener('change', e => { if (e.target.id === 'wd' && cur) { log[cur.id] = { ...log[cur.id], d: e.target.value || undefined }; save('mwl-log', log); if (tab === 'stats') render(true) } });
-{ let g = null; // pull the sheet down to close it
-  D.addEventListener('touchstart', e => { if (D.scrollTop <= 0 && !e.target.closest('input')) g = { y: e.touches[0].clientY, d: 0, t: e.timeStamp } }, { passive: true });
-  D.addEventListener('touchmove', e => { if (!g) return; const d = e.touches[0].clientY - g.y; if (d <= 0 && !g.on) { g = null; return } if (d > 6) g.on = true; if (g.on) { if (e.cancelable) e.preventDefault(); g.d = Math.max(0, d); D.style.transform = `translateY(${g.d}px)` } }, { passive: false });
-  D.addEventListener('touchend', e => { if (!g) return; const k = g; g = null; if (!k.on) return; if (k.d > 110 || k.d / (e.timeStamp - k.t) > .6) { shut(); setTimeout(() => D.style.transform = '', 260) } else { D.animate([{ transform: `translateY(${k.d}px)` }, { transform: 'none' }], { duration: 260, easing: EASE }); D.style.transform = '' } }) }
-function chooser() { cur = null; const s = (id, h) => `<h3>${h}</h3>${LS.filter(l => l.sec === id).map(l => `<button class="ln ${l.id === ui.list ? 'now' : ''}" data-a="jump" data-l="${l.id}">${esc(l.name)}<small>${count(l.all)}</small></button>`).join('')}`; inSheet(`<div class="grab"></div><button class="gl rd x" data-a="shut" aria-label="Close">${ic('x')}</button><h2 tabindex="-1" autofocus>Choose a shelf</h2>${s('main', 'Start here')}${s('world', 'Worlds')}${s('hero', 'Heroes')}`); sheetUp('ch') }
-function onShelf(id, o) { ui.list = id; if (o) ui.at[id] = LID[id].all.indexOf(o); keep(); page = null; cov = false; if (tab === 'shelf') show(0); else goTab(0) }
+function sheetUp(cls) { D.className = cls; hush(); if (!D.open) { D.showModal(); if (!CALM) D.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 420, easing: EASE }) } D.scrollTop = 0 }
+function open(o, luck = false) { const again = D.open; cur = o; lucky = luck; fill(); sheetUp(''); if (again) enter($('#sheet .top'), 1) }
+let going = false; function shut() { if (!D.open || going) return; going = true; const end = () => { going = false; document.body.append($('#toast')); D.close(); D.style.transform = ''; cur = null }; if (CALM) return end(); D.animate([{ transform: getComputedStyle(D).transform }, { transform: 'translateY(105%)' }], { duration: 240, easing: 'cubic-bezier(.5,0,.8,.5)', fill: 'forwards' }).onfinish = e => { end(); e.target.cancel() } }
+D.addEventListener('cancel', e => { e.preventDefault(); shut() }); D.addEventListener('click', e => { if (e.target !== D) return; const r = D.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) shut() });
+D.addEventListener('change', e => { if (e.target.id === 'wd' && cur) { log[cur.id] = { ...log[cur.id], d: e.target.value || undefined }; save('mwl-log', log); e.target.parentNode.firstChild.textContent = dated(cur); if (tab === 3) render(true) } }); // the field itself stays: an iPhone keeps its calendar open on it
+{ let g = null; // pull the sheet down to close it. What lies behind never scrolls
+  D.addEventListener('touchstart', e => { g = D.scrollTop <= 0 && !e.target.closest('input') ? { y: e.touches[0].clientY, d: 0, t: e.timeStamp } : null }, { passive: true });
+  D.addEventListener('touchmove', e => { const no = () => { if (e.cancelable) e.preventDefault() }, y = e.touches[0].clientY; if (e.target === D && y < D.getBoundingClientRect().top) no(); if (!g) return; const d = y - g.y; if (d <= 0 && !g.on) { g = null; return } if (d > 6) g.on = true; if (g.on) { no(); g.d = Math.max(0, d); D.style.transform = `translateY(${g.d}px)` } }, { passive: false });
+  const end = e => { if (!g) return; const k = g; g = null; if (!k.on) return; if (e.type === 'touchend' && (k.d > 110 || k.d > 24 && k.d / (e.timeStamp - k.t) > .6)) return shut(); if (!CALM) D.animate([{ transform: `translateY(${k.d}px)` }, { transform: 'none' }], { duration: 260, easing: EASE }); D.style.transform = '' };
+  D.addEventListener('touchend', end); D.addEventListener('touchcancel', end) }
+function choose() { cur = null; inSheet(`${TOP}<h2 tabindex="-1" autofocus>First in Up next</h2>${SECT.map(([id, h]) => `<h3>${h}</h3>${LS.filter(l => l.sec === id).map(l => `<button class="ln" data-a="lead" data-l="${l.id}" aria-pressed="${l.id === ui.list}"><span>${ti(l.name)}</span>${l.id === ui.list ? ic('check') : `<small>${count(l.all)}</small>`}</button>`).join('')}`).join('')}`); sheetUp('ch') }
+function lead(id) { ui.list = id; keep(); held = null; const l = LID[id]; if (D.open) { shut(); $('#pane').innerHTML = PANE[0](); enter($('#pane'), 1); return scrollTo(0, 0) } render(true); toast(`${l.name} is now first in Up next`, false) }
+function random() { const l = LID[ui.list], n = next(l.all), p = l.all.filter(o => out(o) && !isOn(o) && o !== cur), r = p.length > 1 ? p.filter(o => o !== n) : p; if (!r.length) return toast(`Nothing ${cur ? 'else ' : ''}left to pick on this list`, false); open(r[Math.random() * r.length | 0], true) }
 $('#file').onchange = async e => { const f = e.target.files[0], o = cur; e.target.value = ''; if (!f || !o) return; try { await setPics([[o, await shrink(f)]]); navigator.storage?.persist?.().catch(() => {}) } catch { toast('That picture could not be saved', false) } };
 
 /* ---------- covers: your own pictures, many at a time ---------- */
@@ -213,7 +243,7 @@ let at = 0, swap = false, adding = ''; // the chosen cover, waiting for a second
 const tallyPics = () => { const l = LID[page]; return `${l.name}, ${l.all.filter(o => own[o.id]).length} of ${l.all.length} with your picture` };
 function dock(move) {
   const l = LID[page].all, o = l[at], has = own[o.id]; $$('.cl').forEach((c, n) => c.setAttribute('aria-pressed', n === at)); $('.grid').classList.toggle('sw', swap);
-  $('#dock').innerHTML = `<p><b>${esc(o.t)}</b><small role="status">${adding || (swap ? 'Tap the cover to swap it with' : has ? 'This is your picture' : 'Your next picture goes here')}</small></p><div><button class="btn" data-a="pics" ${adding ? 'disabled' : ''}>Add pictures</button><button class="btn gl" data-a="swap" aria-pressed="${swap}" ${has && !adding ? '' : 'disabled'}>Swap</button><button class="btn gl" data-a="unpic" ${has && !adding ? '' : 'disabled'}>Remove</button></div>`;
+  $('#dock').innerHTML = `<p><b>${esc(o.t)}</b><small role="status">${adding || (swap ? 'Tap the cover to swap it with' : has ? 'This is your picture' : 'Your next picture goes here')}</small></p><div><button class="btn" data-a="pics" ${adding ? 'disabled' : ''}>Add pictures</button><button class="btn gr" data-a="swap" aria-pressed="${swap}" ${has && !adding ? '' : 'disabled'}>Swap</button><button class="btn gr" data-a="unpic" ${has && !adding ? '' : 'disabled'}>Remove</button></div>`;
   if (move) $$('.cl')[at].scrollIntoView({ block: 'center', behavior: CALM ? 'auto' : 'smooth' })
 }
 async function cell(n) {
@@ -243,46 +273,60 @@ addEventListener('dragover', e => { if (cov) e.preventDefault() }); addEventList
 addEventListener('paste', e => { if (cov && e.clipboardData?.files.length) { e.preventDefault(); take(e.clipboardData.files) } });
 
 /* ---------- quick check: one cover at a time ---------- */
-const Q = $('#quick'); let dq = [], dh = [], busy = false;
-const card = () => $('#pile').lastElementChild;
-function pile() { $('#qn').textContent = dq.length ? `${dq.length} left${own[dq[0].id] ? `, ${dq[0].t}` : ''}` : ''; $('#pile').innerHTML = dq.slice(0, 2).map((o, k) => `<div class="cd" ${k ? 'style="transform:scale(.93) translateY(22px);filter:brightness(.45)"' : ''}>${cover(o)}<em>Watched</em><em class="no">Not yet</em></div>`).reverse().join('') || '<p class="none">That was the last one.</p>'; $$('#quick [data-y]').forEach(b => b.disabled = !dq.length); $('#quick [data-a=qundo]').disabled = !dh.length }
-function quick() { dq = LID[page].all.filter(o => out(o) && !isOn(o)); dh = []; Q.innerHTML = `<div class="qh"><p id="qn" tabindex="-1" autofocus></p><button class="btn gl" data-a="qend">Done</button></div><div id="pile"></div><div class="acts"><button class="btn gl" data-a="qtoss" data-y="0">Not yet</button><button class="btn gl" data-a="qundo">Undo</button><button class="btn" data-a="qtoss" data-y="1">Watched</button></div>`; pile(); Q.showModal(); if (!CALM) Q.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EASE }) }
-function toss(yes) { if (busy || !dq.length) return; busy = true; const c = card(), o = dq[0]; c.querySelector(yes ? 'em' : '.no').style.opacity = 1; c.style.transition = 'transform .3s ease-in'; void c.offsetWidth; c.style.transform = `translate(${yes ? 130 : -130}vw,0) rotate(${yes ? 16 : -16}deg)`; if (yes) mark([o], true); dh.push({ o, yes }); setTimeout(() => { dq.shift(); busy = false; pile() }, CALM ? 0 : 250) }
-{ let g = null; Q.addEventListener('pointerdown', e => { const c = e.target.closest('.cd'); if (!c || c !== card() || busy) return; c.setPointerCapture(e.pointerId); g = { c, x: e.clientX, t: e.timeStamp, d: 0 }; c.style.transition = 'none' });
+let dq = [], dh = [], busy = false; const top1 = () => $('#pile').lastElementChild;
+function pile() { $('#qn').textContent = dq.length ? `${dq.length} left${own[dq[0].id] ? `, ${dq[0].t}` : ''}` : ''; $('#pile').innerHTML = dq.slice(0, 2).map((o, k) => `<div class="cd" ${k ? 'style="transform:scale(.93) translateY(24px);opacity:.35"' : ''}>${cover(o)}<em>Watched</em><em class="no">Not yet</em></div>`).reverse().join('') || '<p class="none">That was the last one.</p>'; $$('#quick [data-y]').forEach(b => b.disabled = !dq.length); $('#quick [data-a=qundo]').disabled = !dh.length }
+function quick() { hush(); dq = LID[page].all.filter(o => out(o) && !isOn(o)); dh = []; Q.innerHTML = `<div class="qh"><p id="qn" tabindex="-1" autofocus></p><button class="btn gr" data-a="qend">Done</button></div><div id="pile"></div><div class="acts"><button class="btn gr" data-a="qtoss" data-y="0">Not yet</button><button class="btn gr" data-a="qundo">Undo</button><button class="btn" data-a="qtoss" data-y="1">Watched</button></div>`; pile(); Q.showModal(); if (!CALM) Q.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EASE }) }
+function toss(yes) { if (busy || !dq.length) return; busy = true; const c = top1(), o = dq[0]; $(yes ? 'em' : '.no', c).style.opacity = 1; c.style.transition = 'transform .3s ease-in'; void c.offsetWidth; c.style.transform = `translate(${yes ? 130 : -130}vw,0) rotate(${yes ? 16 : -16}deg)`; if (yes) mark([o], true); dh.push({ o, yes }); setTimeout(() => { dq.shift(); busy = false; pile() }, CALM ? 0 : 250) }
+{ let g = null; Q.addEventListener('pointerdown', e => { const c = e.target.closest('.cd'); if (!c || c !== top1() || busy) return; c.setPointerCapture(e.pointerId); g = { c, x: e.clientX, t: e.timeStamp, d: 0 }; c.style.transition = 'none' });
   Q.addEventListener('pointermove', e => { if (!g) return; const d = g.d = e.clientX - g.x, [a, b] = $$('em', g.c); g.c.style.transform = `translateX(${d}px) rotate(${d / 22}deg)`; a.style.opacity = Math.max(0, Math.min(1, d / 80)); b.style.opacity = Math.max(0, Math.min(1, -d / 80)) });
   const end = e => { if (!g) return; const { c, d, t } = g; g = null; if (e.type === 'pointerup' && (Math.abs(d) > 95 || Math.abs(d) > 35 && Math.abs(d) / (e.timeStamp - t) > .6)) return toss(d > 0); c.style.transition = 'transform .35s ' + EASE; c.style.transform = ''; $$('em', c).forEach(m => m.style.opacity = 0) };
   Q.addEventListener('pointerup', end); Q.addEventListener('pointercancel', end); Q.addEventListener('close', () => { document.body.append($('#toast')); render(true) }) }
 
 /* ---------- one listener for every control ---------- */
+const at0 = e => T[e.closest('[data-i]').dataset.i];
 const ACT = {
-  open: e => open(T[e.dataset.i ?? e.closest('[data-i]').dataset.i]), toggle: e => { const o = T[e.closest('[data-i]').dataset.i], on = !isOn(o); mark([o], on); if (ui.f && page) toast(on ? 'Moved to watched' : 'Moved to not watched') },
-  mark: e => { const o = T[e.dataset.i]; mark([o], true); if (!D.open) toast(`${o.t} is watched`) }, unmark: e => { const o = T[e.dataset.i]; mark([o], false); shut(); setTimeout(toast, 260, 'Marked as not watched') }, rate: e => rate(T[e.closest('[data-i]').dataset.i], +e.dataset.n),
-  lists: chooser, list: e => goList(e.dataset.l), back: () => { if (history.state?.deep) history.back(); else back() }, onshelf: () => onShelf(page), jump: e => { const id = e.dataset.l, o = cur; shut(); setTimeout(onShelf, CALM ? 0 : 200, id, o) },
-  quick, qend: () => Q.close(), qtoss: e => toss(e.dataset.y === '1'), qundo: () => { if (busy) return; const h = dh.pop(); if (!h) return; if (h.yes) { mark([h.o], false, { un: true }); hist.pop() } dq.unshift(h.o); pile() },
-  random, filter: e => { ui.f = e.dataset.v; render(true) }, undo: () => { const f = tu; $('#toast').hidden = true; if (f) f(); else undo() }, shut,
-  pic: () => $('#file').click(), pics: () => $('#files').click(), covers: () => goCovers(page || ui.list), cell: e => cell(+e.dataset.n), swap: () => { swap = !swap; dock() }, backup, restore: () => $('#bk').click(),
-unpic: async () => { const o = cur || LID[page].all[at]; try { const b = await picOf(o); await setPics([[o, null]]); toast('Picture removed', () => setPics([[o, b]])) } catch { toast('That picture could not be removed', false) } }, copy
+  tab(e) {
+    const i = +e.dataset.n; if (i !== tab || e.closest('#main')) return goTab(i); if (page) { const u = up[0]; up = [u]; back(); return unwind() } // the tab you are in: up to its first page, then to the top
+    if (scrollY > 4) scrollTo({ top: 0, behavior: CALM ? 'auto' : 'smooth' }); else if (!i && part) ACT.part($('.seg button'))
+  },
+  part(e) { const n = +e.dataset.n, d = Math.sign(n - part); if (!d) return; part = n; held = null; turn(e, n, d, PANE[n]()); $('h1').textContent = WATCH[n]; $('#luck').hidden = !!n },
+  sect(e) { const n = +e.dataset.n, d = Math.sign(n - sect); if (!d) return; sect = n; turn(e, n, d, cards(n)) },
+  filter(e) { const n = +e.dataset.n; if (SHOW[n][0] === ui.f) return; ui.f = SHOW[n][0]; folds = unfold(LID[page]); const g = e.parentNode, y = scrollY; g.style.setProperty('--i', n); $$('button', g).forEach((b, k) => b.setAttribute('aria-pressed', k === n)); hush(); $('#pane').innerHTML = groups(LID[page]); scrollTo(0, Math.min(y, g.offsetTop - 20)); enter($('#pane'), 0) },
+  fold(e) {
+    const s = e.closest('.grp'), k = +s.dataset.g, b = s.lastElementChild, on = folds[k] = !folds[k]; e.setAttribute('aria-expanded', on); b.getAnimations().forEach(a => a.cancel()); if (on) b.innerHTML = inside(LID[page].g[k]); const h = b.scrollHeight, end = () => { if (!folds[k]) b.innerHTML = '' };
+    if (CALM) return end(); b.animate(on ? [{ height: 0, opacity: 0 }, { height: h + 'px', opacity: 1 }] : [{ height: h + 'px', opacity: 1 }, { height: 0, opacity: 0 }], { duration: 300, easing: EASE }).onfinish = end
+  },
+  open: e => open(at0(e)),
+  toggle(e) { const o = at0(e), on = !isOn(o); mark([o], on); if (!tab && !page) on ? toast(`${o.t} is watched`, true, o) : toast(`${o.t} is not watched`); else if (page && ui.f) toast(on ? 'Moved to watched' : 'Moved to not watched') },
+  mark: e => mark([at0(e)], true), unmark(e) { const o = at0(e); shut(); mark([o], false); setTimeout(toast, 260, `${o.t} is not watched`) }, rate: e => rate(at0(e), +e.dataset.n),
+  choose, lead: e => lead(e.dataset.l || page), list: e => goList(e.dataset.l), back() { if (history.state?.deep) history.back(); else back() }, jump(e) { const id = e.dataset.l, o = cur; shut(); setTimeout(() => page === id && !cov ? find(o) : goList(id, o), CALM ? 0 : 200) },
+  quick, qend: () => Q.close(), qtoss: e => toss(e.dataset.y === '1'), qundo() { if (busy) return; const h = dh.pop(); if (!h) return; if (h.yes) { mark([h.o], false, { un: true }); hist.pop() } dq.unshift(h.o); pile() },
+  random, undo() { const f = tu; hush(); if (f) f(); else undo() }, shut, diary() { full = true; render(true) },
+  pic: () => $('#file').click(), pics: () => $('#files').click(), covers: () => goCovers(page || ui.list), cell: e => cell(+e.dataset.n), swap() { swap = !swap; dock() }, backup, restore: () => $('#bk').click(), copy,
+  async unpic() { const o = cur || LID[page].all[at]; try { const b = await picOf(o); await setPics([[o, null]]); toast('Picture removed', () => setPics([[o, b]])) } catch { toast('That picture could not be removed', false) } }
 };
+/* the title is on the list that is already open: show it there */
+function find(o) { if (!hit(o)) { ui.f = ''; folds = unfold(LID[page], o); render(true) } const k = LID[page].g.findIndex(g => g.l.includes(o)); if (!folds[k]) { folds[k] = true; render(true) } const r = $(`.row[data-i="${o.i}"]`); r.scrollIntoView({ block: 'center', behavior: CALM ? 'auto' : 'smooth' }); r.classList.remove('hit'); void r.offsetWidth; r.classList.add('hit') }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b) });
-document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; $('#found').innerHTML = found(); glass() } });
+document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; $('#found').innerHTML = found(); if (scrollY > 60) scrollTo(0, 0) } });
 document.addEventListener('keydown', e => { if (e.target.id === 'q' && e.key === 'Enter') e.target.blur(); if (Q.open) { if (e.key === 'ArrowRight') toss(true); if (e.key === 'ArrowLeft') toss(false) } });
 
 /* hold to confirm */
-let hd = null; const fire = b => { const k = b.dataset.hold; if (k === 'reset') { const l = mark([...T], false); render(true); if (l.length) toast(`${l.length} cleared`); return } const g = LID[page].g[k], [a, c] = tally(g.l), on = a < c, l = mark(g.l, on); toast(on ? `${l.length} marked as watched` : `${l.length} cleared`) };
-addEventListener('pointerdown', e => { const b = e.target.closest?.('.hold'); if (!b || e.button) return; const t0 = performance.now(); hd = b; const st = t => { if (hd !== b) return; const u = Math.min(1, (t - t0) / 650); b.style.setProperty('--p', u); if (u < 1) return requestAnimationFrame(st); hd = null; b.style.removeProperty('--p'); fire(b) }; requestAnimationFrame(st) });
-addEventListener('pointerup', () => { if (hd) { hd.style.removeProperty('--p'); hd = null; toast('Keep holding until it fills', false) } }); addEventListener('pointercancel', () => { if (hd) { hd.style.removeProperty('--p'); hd = null } });
-addEventListener('click', e => { const b = e.target.closest?.('.hold'); if (b && e.detail === 0) fire(b) }); addEventListener('contextmenu', e => { if (e.target.closest?.('.hold,#stage,#map,#pile')) e.preventDefault() });
+let hd = null; const fire = b => { const k = b.dataset.hold; if (k === 'reset') { const l = mark([...T], false); if (l.length) toast(`${l.length} cleared`); return } const g = LID[page].g[k], [a, c] = tally(g.l), on = a < c, l = mark(g.l, on); toast(on ? `${l.length} marked as watched` : `${l.length} cleared`) };
+addEventListener('pointerdown', e => { const b = e.target.closest?.('.hold'); if (!b || e.button) return; const t0 = performance.now(); hd = b; const st = t => { if (hd !== b) return; const u = Math.max(0, Math.min(1, (t - t0) / 650)); b.style.setProperty('--h', u); if (u < 1) return requestAnimationFrame(st); hd = null; b.style.removeProperty('--h'); fire(b) }; requestAnimationFrame(st) });
+addEventListener('pointerup', () => { if (hd) { hd.style.removeProperty('--h'); hd = null; toast('Keep holding until it fills', false) } }); addEventListener('pointercancel', () => { if (hd) { hd.style.removeProperty('--h'); hd = null } });
+addEventListener('click', e => { const b = e.target.closest?.('.hold'); if (b && e.detail === 0) fire(b) }); addEventListener('contextmenu', e => { if (e.target.closest?.('.hold,#pile,.tb,.cv')) e.preventDefault() });
 for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
-document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault() }, { passive: false });
+document.addEventListener('touchstart', () => {}, { passive: true }); // without a listener iPhones show no pressed state
 
 /* ---------- progress link: one bit for each title, then one digit for each rating ---------- */
 const pack = () => { const b = new Uint8Array(Math.ceil(T.length / 8)); T.forEach(o => { if (isOn(o)) b[o.i >> 3] |= 1 << (o.i & 7) }); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '') };
-const unpack = s => { try { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return ready.filter(o => b.charCodeAt(o.i >> 3) >> (o.i & 7) & 1) } catch { return [] } };
+const unpack = s => { try { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return T.filter(o => out(o) && b.charCodeAt(o.i >> 3) >> (o.i & 7) & 1) } catch { return [] } };
 async function copy() { const r = T.map(o => log[o.id]?.r || 0).join('').replace(/0+$/, ''), u = location.href.split('#')[0] + '#p=' + pack() + (r ? '&r=' + r : ''); try { await navigator.clipboard.writeText(u); toast('Progress link copied', false) } catch { prompt('Copy this link', u) } }
 function incoming() {
   const m = location.hash.match(/^#p=([\w-]*)(?:&r=([0-5]*))?/); if (!m) return; const l = unpack(m[1]), n = l.filter(o => !isOn(o)).length, r = m[2] || ''; history.replaceState(null, '', location.pathname + location.search);
   if (!n && !r) return toast('This progress is already here', false);
-  ask('Add this progress?', `The link adds ${n} watched title${n === 1 ? '' : 's'}${r ? ' and your ratings' : ''} to this device. Nothing here is removed.`, () => { [...r].forEach((c, i) => { if (+c && T[i] && !log[T[i].id]?.r) log[T[i].id] = { ...log[T[i].id], r: +c } }); save('mwl-log', log); mark(l, true, { date: false }); shut(); delete ui.at[ui.list]; render(true); setTimeout(toast, 300, `${n} added`) })
+  ask('Add this progress?', `The link adds ${n} watched title${n === 1 ? '' : 's'}${r ? ' and your ratings' : ''} to this device. Nothing here is removed.`, () => { [...r].forEach((c, i) => { if (+c && T[i] && !log[T[i].id]?.r) log[T[i].id] = { ...log[T[i].id], r: +c } }); save('mwl-log', log); mark(l, true, { date: false }); shut(); held = null; render(true); setTimeout(toast, 300, n ? `${n} added` : 'Ratings added', n > 0) })
 }
 /* ---------- backup: progress, dates, ratings and pictures in one file ---------- */
 async function backup() {
@@ -302,25 +346,24 @@ $('#bk').onchange = async e => {
     const l = h.seen.map(k => by[k]).filter(o => o && out(o)), m = l.filter(o => !isOn(o)).length, c = ps.length;
     ask('Load this file?', `It adds ${[m && `${m} watched title${m === 1 ? '' : 's'}`, c && `${c} picture${c === 1 ? '' : 's'}`].filter(Boolean).join(' and ') || 'nothing new'}.${c ? ' Where a title already has your picture, the one in the file takes its place.' : ''} Nothing else here changes.`, async () => {
       for (const [k, v] of Object.entries(h.log || {})) if (by[k]) log[k] = { ...(/^\d{4}-\d\d-\d\d$/.test(v.d) && { d: v.d }), ...([1, 2, 3, 4, 5].includes(v.r) && { r: v.r }), ...(+v.n && { n: +v.n }), ...log[k] };
-      save('mwl-log', log); mark(l, true, { date: false }); shut(); delete ui.at[ui.list]; try { if (c) await setPics(ps); else render(true); setTimeout(toast, 300, 'File loaded', false) } catch { setTimeout(toast, 300, 'The pictures did not fit in this browser', false) }
+      save('mwl-log', log); mark(l, true, { date: false }); shut(); held = null; try { if (c) await setPics(ps); else render(true); setTimeout(toast, 300, 'File loaded', false) } catch { setTimeout(toast, 300, 'The pictures did not fit in this browser', false) }
     })
   } catch { toast('That file was not made by this app', false) }
 };
-function ask(h, p, yes) { cur = null; inSheet(`<div class="grab"></div><h2 tabindex="-1" autofocus>${h}</h2><p class="fine">${p}</p><button class="btn" id="yes">Add to this device</button><button class="ln" data-a="shut">Not now</button>`); sheetUp('as'); $('#yes').onclick = yes }
-addEventListener('hashchange', incoming); addEventListener('storage', e => { if (e.key === 'mwl-seen' || e.key === 'mwl-log') { seen = new Set(load('mwl-seen', [])); log = load('mwl-log', {}); render(true) } });
+function ask(h, p, yes) { cur = null; inSheet(`<div class="grab"></div><h2 tabindex="-1" autofocus>${h}</h2><p class="fine">${p}</p><button class="btn" id="yes">Add to this device</button><button class="ln" data-a="shut">Not now</button>`); sheetUp('as'); $('#yes').onclick = e => { e.target.disabled = true; yes() } }
+addEventListener('hashchange', incoming); addEventListener('storage', e => { if (e.key === 'mwl-seen' || e.key === 'mwl-log') { seen = new Set(load('mwl-seen', [])); log = load('mwl-log', {}); held = null; render(true) } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && day() !== TODAY) { TODAY = day(); held = null; if (!D.open && !Q.open) render(true) } }); // left open overnight: the countdowns move on
 
-/* ---------- the Liquid Glass bar ---------- */
-/* On the Home Screen, iOS leaves the foot of the screen out until the page is as tall as the screen, and the bar hangs above a black strip.
-   The style sheet makes every page that tall there; if the bar still sits too high, --gap brings it down to the foot of the page */
-const APP = navigator.standalone === true || matchMedia('(display-mode:standalone)').matches, root = document.documentElement; root.classList.toggle('app', APP);
-const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;inset:0 auto 0 0;width:1px;visibility:hidden;pointer-events:none'; document.body.append(probe);
-const foot = () => { const h = $('#main').offsetHeight, v = probe.offsetHeight; root.style.setProperty('--gap', (APP && h === screen.height && v < h ? h - v : 0) + 'px') };
-let bar = null, gt = 0;
-function glass(ms = 0) { foot(); if (!bar) return; const end = Date.now() + ms; clearTimeout(gt); (function go() { bar.refresh(); if (Date.now() < end) gt = setTimeout(go, 50) })() }
-{ const I = p => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90" viewBox="-4.95 -0.7 33.9 25.4" color="#000">${p}</svg>`), F = 'fill="currentColor"', L = 'fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round"';
-  const tabs = [['Shelf', `<rect x="2.500" y="3" width="5.200" height="18.500" rx="1.700" ${F}/><rect x="9" y="6.500" width="4.600" height="15" rx="1.600" ${F}/><rect x="14.900" y="3.700" width="5" height="18.200" rx="1.700" ${F} transform="rotate(-13 17.400 21.900)"/>`], ['Lists', `<rect x="2.500" y="3.500" width="19" height="4.600" rx="1.700" ${F}/><rect x="2.500" y="10" width="19" height="4.600" rx="1.700" ${F}/><rect x="2.500" y="16.500" width="12.500" height="4.600" rx="1.700" ${F}/>`], ['Search', `<circle cx="10.400" cy="10.400" r="6.700" ${L}/><path d="M15.600 15.600l5.200 5.200" ${L}/>`], ['Stats', `<rect x="2.800" y="12" width="4.900" height="9.300" rx="1.700" ${F}/><rect x="9.600" y="3" width="4.900" height="18.300" rx="1.700" ${F}/><rect x="16.400" y="7.700" width="4.900" height="13.600" rx="1.700" ${F}/>`]].map(([label, p]) => ({ label, icon: I(p) }));
-  try { bar = LiquidBar.createTabBar($('#gbar'), { tabs, selected: 0, scheme: 'dark', tint: '#FF4A50', backdrop: () => [$('#main')], onSelect: i => requestAnimationFrame(() => setTimeout(goTab, 0, i)), onReselect: () => { if (page) ACT.back(); else if (tab === 'shelf') { const n = S.l.indexOf(next(S.l)); if (n >= 0) S.go(n) } else scrollTo({ top: 0, behavior: CALM ? 'auto' : 'smooth' }) } }) } catch (e) { console.warn(e) } }
-
-new ResizeObserver(() => glass()).observe(probe); render(); incoming(); document.fonts?.ready.then(() => S?.fit?.());
+/* ---------- the edges of the iPhone screen ---------- */
+/* An icon that was added with the old, dark version draws the page under the clock (class "over"). There iOS can also leave the last 59 points of the screen out
+   of the page: that strip is white like the bar, so the bar gives up its own room for the home line and its labels stay where a thumb expects them */
+const APP = navigator.standalone === true || matchMedia('(display-mode:standalone)').matches, probe = document.createElement('div');
+probe.style.cssText = 'position:fixed;inset:0 auto 0 0;width:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none'; document.body.append(probe);
+function edges() {
+  const st = parseFloat(getComputedStyle(probe).paddingTop) || 0, up = matchMedia('(orientation:portrait)').matches, H = up ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height), miss = H - probe.offsetHeight;
+  root.classList.toggle('app', APP); root.classList.toggle('over', APP && st > 0); if (APP && st > 0 && up && miss > 20 && miss < 100) root.style.setProperty('--sb', '0px'); else root.style.removeProperty('--sb')
+}
+edges(); new ResizeObserver(edges).observe(probe);
+let begun = false; const begin = () => { if (!begun) { begun = true; render(); incoming() } }; pics.then(n => { if (begun && n) render(true); begin() }); setTimeout(begin, 300); // drawn once, with your pictures, but never later than that
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
