@@ -1,5 +1,5 @@
 // Keeps the app working without a connection. Raise V here and in index.html with every release.
-const V = 17, C = 'mwl-' + V, F = ['./', `style.css?v=${V}`, `data.js?v=${V}`, `app.js?v=${V}`, 'vendor/inter.woff2', 'manifest.webmanifest', 'icon-192.png'];
+const V = 18, C = 'mwl-' + V, F = ['./', `style.css?v=${V}`, `data.js?v=${V}`, `app.js?v=${V}`, 'vendor/inter.woff2', 'manifest.webmanifest', 'icon-192.png'];
 addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F.map(u => new Request(u, { cache: 'no-cache' }))))) });
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== C).map(n => caches.delete(n)))).then(() => clients.claim())));
 // A file that carries its version opens from the saved copy at once and is checked again behind it.

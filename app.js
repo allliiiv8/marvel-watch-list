@@ -91,9 +91,10 @@ function hero(m, n) {
     : `<section class="hero wide ${o.a}" data-l="${m.id}" data-i="${o.i}"><button class="op" data-a="open" ${name}>${big(o)}<span class="st">${sub(o)}</span></button>${side}</section>`
 }
 const nx = ({ l, n }) => { const [a, b] = tally(l.all); return `<div class="nx" data-l="${l.id}" data-i="${n.i}"><button class="rw" data-a="open"><span class="tb">${cover(n)}</span><span class="tx"><b>${ti(n.t)}</b><small>${ti(l.name)}, ${a ? `${b - a} left` : `${b} title${b === 1 ? '' : 's'}`}</small>${a ? bar(l) : ''}</span></button>${tick(n)}</div>` };
+const first = () => { const m = LID[ui.list]; return `${m.name}, ${count(m.all)}. Choose another list` }; // what a screen reader says for the line under the card
 const byDate = (a, b) => a.d.localeCompare(b.d);
 const PANE = [
-  () => { const { m, n, on, off } = queue(); return `${hero(m, n)}<button class="ml" data-a="choose" aria-label="${esc(m.name)}, ${count(m.all)}. Choose another list"><span><b><span>${ti(m.name)}</span>${ic('down')}</b><small data-cnt="${m.id}">${count(m.all)}</small></span>${bar(m)}</button>${on.map(nx).join('')}${off.length ? `<h2 class="new">Start something new</h2>${off.map(nx).join('')}` : ''}<button class="btn gr more" data-a="tab" data-n="1">All lists</button>` },
+  () => { const { m, n, on, off } = queue(); return `${hero(m, n)}<button class="ml" data-a="choose" aria-label="${esc(first())}"><span><b><span>${ti(m.name)}</span>${ic('down')}</b><small data-cnt="${m.id}">${count(m.all)}</small></span>${bar(m)}</button>${on.map(nx).join('')}${off.length ? `<h2 class="new">Start something new</h2>${off.map(nx).join('')}` : ''}<button class="btn gr more" data-a="tab" data-n="1">All lists</button>` },
   () => {
     const [f, ...r] = T.filter(o => !out(o)).sort(byDate); if (!f) return '<p class="none">Nothing new is announced right now.</p>'; const [a, b] = num(f), pic = own[f.id];
     return `<button class="cd1 ${pic ? 'own' : 'wide ' + f.a}" data-a="open" data-i="${f.i}">${pic ? `<img src="${pic}" alt=""><span class="tb">${cover(f)}</span>` : ''}<span class="n"><b>${a}</b>${b}</span><span class="t"><b>${ti(f.t)}</b>${sub(f)}</span></button>${r.map(o => soon(o, ...num(o), exact(o) ? sub(o) : o.k)).join('')}`
@@ -129,9 +130,9 @@ const VIEW = {
     <section class="sec"><h2>Your data</h2><div class="set"><button data-a="covers">Use my own cover pictures</button>${self === top ? '<button data-a="backup">Save a backup file</button><button data-a="restore">Load a file</button><button data-a="copy">Copy my progress link</button>' : ''}<button class="hold bad" data-hold="reset">Hold to start over</button></div><p class="fine">Progress, ratings, dates and your pictures stay in this browser. A backup file holds all of it, and Load a file brings it back here or on another phone. The link carries only what you watched and rated. Personal fan page, no link to Marvel.</p></section>`
   },
   list() {
-    const l = LID[page], [, b] = tally(l.all), first = ui.list === page;
+    const l = LID[page], [, b] = tally(l.all), top = ui.list === page;
     return `${backB('<button class="tx1" data-a="covers">Covers</button>')}<h1>${ti(l.name)}</h1><p class="cnt" data-told="${l.id}">${told(l.all)}</p>${bar(l)}
-    <div class="acts"><button class="btn" data-a="quick" ${next(l.all) ? '' : 'disabled'}>Quick check</button>${b ? `<button class="btn gr" data-a="lead" ${first ? 'disabled' : ''}>${first ? 'First in Up next' : 'Put first in Up next'}</button>` : ''}</div>
+    <div class="acts"><button class="btn" data-a="quick" ${next(l.all) ? '' : 'disabled'}>Quick check</button>${b ? `<button class="btn gr" data-a="lead" ${top ? 'disabled' : ''}>${top ? 'First in Up next' : 'Put first in Up next'}</button>` : ''}</div>
     ${seg(SHOW.map(x => x[1]), SHOW.findIndex(x => x[0] === ui.f), 'filter')}<div id="pane">${groups(l)}</div>`
   },
   covers: () => `${backB('')}<h1>Covers</h1><p class="cnt" id="cl">${esc(tallyPics())}</p><div class="grid">${LID[page].all.map((o, n) => `<button class="cl" data-a="cell" data-n="${n}" data-i="${o.i}"><span class="cf"><span class="cw">${cover(o)}</span></span><b>${ti(o.t)}</b></button>`).join('')}</div>`
@@ -192,7 +193,7 @@ function fresh(l) {
     const x = LID[page]; if (ui.f) $('#pane').innerHTML = groups(x); else $$('.grp').forEach(e => { const g = x.g[e.dataset.g]; $('small', e.firstElementChild).textContent = count(g.l); const h = $$('.hold', e)[0]; if (h) h.textContent = holdText(g) });
     $('.acts .btn').disabled = !next(x.all)
   } else if (tab === 0 && part === 0) later(); else if (tab !== 2) render(true);
-  $$('#main [data-cnt]').forEach(e => e.textContent = count(LID[e.dataset.cnt].all)); $$('#main [data-told]').forEach(e => e.textContent = told(LID[e.dataset.told].all)); $$('#main [data-bar]').forEach(e => e.style.setProperty('--p', share(LID[e.dataset.bar].all) + '%')); if (D.open && cur) fill()
+  $$('#main [data-cnt]').forEach(e => e.textContent = count(LID[e.dataset.cnt].all)); $$('#main [data-told]').forEach(e => e.textContent = told(LID[e.dataset.told].all)); $$('#main [data-bar]').forEach(e => e.style.setProperty('--p', share(LID[e.dataset.bar].all) + '%')); $('.ml')?.setAttribute('aria-label', first()); if (D.open && cur) fill()
 }
 /* Up next: a marked title stays for a moment with its tick, then the next one takes its place. Rows that keep their title are not touched, a finger may be on them */
 let wait = 0; const later = () => { clearTimeout(wait); wait = setTimeout(moveOn, CALM ? 0 : 800) }, keyOf = e => e.dataset.l || e.className;

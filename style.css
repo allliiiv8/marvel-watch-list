@@ -72,7 +72,8 @@ nobr{white-space:nowrap}
 .wide.k-a{background:var(--g),linear-gradient(transparent 60%,var(--b) 60.2%),radial-gradient(circle at 77% 34%,var(--a) 0 15%,transparent 15.3%),var(--s)}
 .wide.k-d{background:var(--g),linear-gradient(122deg,var(--s) 0 62%,var(--a) 62.2% 67%,var(--b) 67.2%)}
 .wide.k-e{background:var(--g),linear-gradient(var(--s),var(--s)) 57% 100%/8% 42% no-repeat,linear-gradient(var(--s),var(--s)) 68% 100%/8% 60% no-repeat,linear-gradient(var(--a),var(--a)) 79% 100%/8% 80% no-repeat,linear-gradient(var(--s),var(--s)) 90% 100%/8% 58% no-repeat,linear-gradient(var(--s),var(--s)) 101% 100%/8% 38% no-repeat,var(--b)}
-.wide.k-h{background:var(--g),radial-gradient(circle,var(--s) 34%,transparent 36%) 0 0/12.5% 20%,var(--b)}
+/* the dots fade in from the right, so none lie under the title */
+.wide.k-h{background:var(--g),linear-gradient(90deg,var(--b) 48%,transparent 78%),radial-gradient(circle,var(--s) 11px,transparent 11.8px) 100% 0/45px 45.2px,var(--b)}
 .wide.k-i{background:var(--g),radial-gradient(circle at 92% 22%,var(--b) 0 18%,transparent 18.4%),radial-gradient(circle at 82% 32%,var(--a) 0 21%,transparent 21.4%),var(--s)}
 .wide.k-j{background:var(--g),linear-gradient(var(--a),var(--a)) 84% 34%/13% 46% no-repeat,linear-gradient(var(--s),var(--s)) 90% 26%/28% 64% no-repeat,var(--b)}
 
