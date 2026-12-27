@@ -1,6 +1,6 @@
 # Marvel watch list
 
-A watch tracker for 216 Marvel movies and series. It opens on the next title to watch, one tap marks it, and the one after it takes its place.
+A watch tracker for 218 Marvel movies and series. It opens on the next title to watch, one tap marks it, and the one after it takes its place.
 
 - Watch, in three parts: Up next (the next title of your first list on a big card, then the next one of every other list you started), Coming (how many days are left) and Progress (every list with a bar)
 - Rate a title right after marking it, or let the dice pick one
@@ -8,12 +8,14 @@ A watch tracker for 216 Marvel movies and series. It opens on the next title to 
 - Quick check: go through a list one cover at a time
 - Search, and a diary with dates and ratings
 - Covers: use your own pictures, many at a time. A file named after a title goes to that title
-- Progress, ratings, dates and pictures stay in the browser. A backup file holds all of it, and a link carries what you watched and rated
-- Works offline and can be added to the Home Screen
+- Progress, ratings, dates and pictures stay in the browser. A backup file holds all of it, a line on Up next asks for one once a month, and a link carries what you watched and rated
+- Opens from its saved copy, with or without a connection, and can be added to the Home Screen
 
 Plain HTML, CSS and JavaScript with no build step. Titles, lists and the cover of each title live in `data.js`. Add new titles at the end of `TITLES` only, because progress links store one bit for each title in that order.
 
-With every release, raise the version in `sw.js` (`V`) and in the three `?v=` addresses in `index.html`. They have to be the same number.
+A title is `[name, year, kind, date, how the date reads, first day it can be marked]`. The last one is only for a title without an exact day, where the date is the last day of the announced time: it can be marked during that time, and counts as released after it. A film with an exact day can be marked three days earlier, because cinemas outside the US often open first.
+
+With every release, raise the version in `sw.js` (`V`) and in the three `?v=` addresses in `index.html`. They have to be the same number, because the app opens from the copy of the version it has, and fetches a new one only when that number changes.
 
 A backup file (`.mwl`) is the text `MWL1`, the length of the header as a 32-bit little-endian number, a JSON header `{seen, log, pics: [[title id, bytes], ...]}`, then the pictures one after another as JPEG.
 

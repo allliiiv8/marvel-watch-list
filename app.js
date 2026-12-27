@@ -3,21 +3,23 @@
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], root = document.documentElement;
 const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches, FINE = matchMedia('(hover:hover) and (pointer:fine)').matches, EASE = 'cubic-bezier(.22,.8,.24,1)';
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), ti = t => esc(t).replace(/Vol\. /g, 'Vol.&#160;').replace(/\S*-\S*/g, '<nobr>$&</nobr>');
-const load = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f } catch { return f } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+const load = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f } catch { return f } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { setTimeout(toast, 80, 'This did not save. The phone may be out of space', false) } };
 const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; let TODAY = day();
 const MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), away = d => Math.round((Date.parse(d + 'T12:00') - Date.parse(TODAY + 'T12:00')) / 864e5);
 
 /* ---------- titles and lists ---------- */
-const T = TITLES.map(([t, y, k, d, w], i) => {
+const T = TITLES.map(([t, y, k, d, w, f], i) => {
   const id = `${t} (${y})`; let c = ART.substr(i * 2, 2); if (c.length < 2) { let h = 7; for (const x of id) h = (h * 31 + x.charCodeAt(0)) % 9973; c = 'rntvgocswy'[h % 10] + 'abcdefghij'[(h / 10 | 0) % 10] }
-  return { i, id, t, y, k, d, w, a: `art s-${c[0]} k-${c[1]}` }
+  return { i, id, t, y, k, d, w, f: f || (d && k === 'Movie' ? day(new Date(Date.parse(d + 'T12:00') - 2592e5)) : d), a: `art s-${c[0]} k-${c[1]}` } // f: the first day it can be marked. Cinemas here open a film up to three days before the US date
 });
 /* one color for each list on the Progress page */
 const TINT = ['#d9121f', '#e07a00', '#1660d8', '#0a8a8f', '#7a33d6', '#c2246e'], USE = '005123415230415203415203142503142503'; // which of the six each list takes, in the order of LISTS
 const LS = LISTS.map(([id, name, sec, gs], i) => { const g = gs.map(([n, l]) => ({ n, l: l.map(i => T[i]) })); return { id, name, sec, g, all: g.flatMap(x => x.l), c: TINT[USE[i] ?? i % 6] } }), LID = Object.fromEntries(LS.map(l => [l.id, l]));
-let seen = new Set(load('mwl-seen', [])), log = load('mwl-log', {}), ui = { list: 'mcu', ...load('mwl-first', {}), f: '' }, hist = [];
+const tidy = v => ({ ...(/^\d{4}-\d\d-\d\d$/.test(v?.d) && { d: v.d }), ...([1, 2, 3, 4, 5].includes(v?.r) && { r: v.r }), ...(+v?.n && { n: +v.n }) }); // a date, a rating and the moment of marking, and nothing else
+const read = () => { const s = load('mwl-seen', []), l = load('mwl-log', {}); return [new Set(Array.isArray(s) ? s.filter(x => typeof x === 'string') : []), Object.fromEntries(Object.entries(Array.isArray(l) ? {} : Object(l)).map(([k, v]) => [k, tidy(v)]))] };
+let [seen, log] = read(), ui = { list: 'mcu', ...load('mwl-first', {}), f: '' }, hist = [];
 if (!LID[ui.list]) ui.list = 'mcu';
-const keep = () => save('mwl-first', { list: ui.list }), isOn = o => seen.has(o.id), out = o => !o.d || o.d <= TODAY, next = l => l.find(o => out(o) && !isOn(o));
+const keep = () => save('mwl-first', { list: ui.list }), isOn = o => seen.has(o.id), out = o => !o.d || o.d <= TODAY || isOn(o), may = o => out(o) || o.f <= TODAY, next = l => l.find(o => out(o) && !isOn(o));
 const tally = l => { const r = l.filter(out); return [r.filter(isOn).length, r.length] }, count = l => { const [a, b] = tally(l); return !b ? 'Coming' : b > 1 && a === b ? `All ${b} watched` : `${a} of ${b}` };
 const told = l => count(l).replace(/^\d.*/, '$& watched');
 const exact = o => / \d+,/.test(o.w), sub = o => `${o.k}, ${out(o) ? o.y : o.w}`;
@@ -86,15 +88,16 @@ function queue() {
 }
 function hero(m, n) {
   const o = n || m.all.filter(x => !out(x)).sort(byDate)[0]; if (!o) return `<section class="hero done" data-l="${m.id}"><div><h2>${ti(m.name)} is complete</h2><p>All ${m.all.length} watched</p></div><button class="btn" data-a="choose">Choose another list</button></section>`;
-  const [a, b] = n ? [] : num(o), side = n ? tick(o) : `<span class="left"><b>${a}</b>${b}</span>`, name = `aria-label="${esc(o.t)}, details"`;
+  const [a, b] = n ? [] : num(o), side = n || ticked(o) ? tick(o) : `<span class="left"><b>${a}</b>${b}</span>`, name = `aria-label="${esc(o.t)}, details"`;
   return own[o.id] ? `<section class="hero own" data-l="${m.id}" data-i="${o.i}"><img src="${own[o.id]}" alt=""><button class="op" data-a="open" ${name}><span class="tb">${cover(o)}</span><span class="nm"><b>${ti(o.t)}</b><span class="st">${sub(o)}</span></span></button>${side}</section>`
     : `<section class="hero wide ${o.a}" data-l="${m.id}" data-i="${o.i}"><button class="op" data-a="open" ${name}>${big(o)}<span class="st">${sub(o)}</span></button>${side}</section>`
 }
 const nx = ({ l, n }) => { const [a, b] = tally(l.all); return `<div class="nx" data-l="${l.id}" data-i="${n.i}"><button class="rw" data-a="open"><span class="tb">${cover(n)}</span><span class="tx"><b>${ti(n.t)}</b><small>${ti(l.name)}, ${a ? `${b - a} left` : `${b} title${b === 1 ? '' : 's'}`}</small>${a ? bar(l) : ''}</span></button>${tick(n)}</div>` };
 const first = () => { const m = LID[ui.list]; return `${m.name}, ${count(m.all)}. Choose another list` }; // what a screen reader says for the line under the card
+const lastFile = () => { const d = saved().d; return /^\d{4}-/.test(d) ? `Last one ${MON[d.slice(5, 7) - 1]} ${+d.slice(8)}` : 'None yet' };
 const byDate = (a, b) => a.d.localeCompare(b.d);
 const PANE = [
-  () => { const { m, n, on, off } = queue(); return `${hero(m, n)}<button class="ml" data-a="choose" aria-label="${esc(first())}"><span><b><span>${ti(m.name)}</span>${ic('down')}</b><small data-cnt="${m.id}">${count(m.all)}</small></span>${bar(m)}</button>${on.map(nx).join('')}${off.length ? `<h2 class="new">Start something new</h2>${off.map(nx).join('')}` : ''}<button class="btn gr more" data-a="tab" data-n="1">All lists</button>` },
+  () => { const { m, n, on, off } = queue(); return `${hero(m, n)}<button class="ml" data-a="choose" aria-label="${esc(first())}"><span><b><span>${ti(m.name)}</span>${ic('down')}</b><small data-cnt="${m.id}">${count(m.all)}</small></span>${bar(m)}</button>${remind()}${on.map(nx).join('')}${off.length ? `<h2 class="new">Start something new</h2>${off.map(nx).join('')}` : ''}<button class="btn gr more" data-a="tab" data-n="1">All lists</button>` },
   () => {
     const [f, ...r] = T.filter(o => !out(o)).sort(byDate); if (!f) return '<p class="none">Nothing new is announced right now.</p>'; const [a, b] = num(f), pic = own[f.id];
     return `<button class="cd1 ${pic ? 'own' : 'wide ' + f.a}" data-a="open" data-i="${f.i}">${pic ? `<img src="${pic}" alt=""><span class="tb">${cover(f)}</span>` : ''}<span class="n"><b>${a}</b>${b}</span><span class="t"><b>${ti(f.t)}</b>${sub(f)}</span></button>${r.map(o => soon(o, ...num(o), exact(o) ? sub(o) : o.k)).join('')}`
@@ -111,7 +114,8 @@ const soon = (o, a, b, s, more = '') => `<button class="cm" data-a="open" data-i
 const card = (l, n) => `<button class="lc" data-a="list" data-l="${l.id}"><span class="fan" style="--k:${n}">${l.all.slice(0, n).map(o => `<span class="tb">${cover(o)}</span>`).join('')}</span><span class="nm"><b>${ti(l.name)}</b><small>${count(l.all)}</small></span>${bar(l)}</button>`;
 const cards = i => { const l = LS.filter(x => x.sec === SECT[i][0]); return i ? `<div class="duo">${l.map(x => card(x, 2)).join('')}</div>` : l.map(x => card(x, 4)).join('') };
 const about = o => sub(o) + (isOn(o) && log[o.id]?.r ? `<span class="rt" role="img" aria-label="rated ${log[o.id].r} of 5">${ic('star')}${log[o.id].r}</span>` : '');
-const row = o => `<div class="row" data-i="${o.i}"><button class="rw" data-a="open"><span class="tb">${cover(o)}</span><span class="tx"><b>${ti(o.t)}</b><small>${about(o)}</small></span></button>${out(o) ? tick(o) : exact(o) ? `<span class="in"><b>${num(o)[0]}</b>${num(o)[1]}</span>` : ''}</div>`;
+const ticked = o => out(o) || exact(o) && may(o);
+const row = o => `<div class="row" data-i="${o.i}"><button class="rw" data-a="open"><span class="tb">${cover(o)}</span><span class="tx"><b>${ti(o.t)}</b><small>${about(o)}</small></span></button>${ticked(o) ? tick(o) : exact(o) ? `<span class="in"><b>${num(o)[0]}</b>${num(o)[1]}</span>` : ''}</div>`;
 const hit = o => !ui.f || isOn(o) === (ui.f === 'seen'), some = g => g.l.filter(out).length;
 const inside = g => g.l.filter(hit).map(row).join('') + (ui.f || !some(g) ? '' : `<button class="hold" data-hold="${LID[page].g.indexOf(g)}">${holdText(g)}</button>`), holdText = g => { const [a, b] = tally(g.l); return a === b ? 'Hold to clear' : 'Hold to mark all' };
 let folds = []; // which groups of the open list are open
@@ -127,7 +131,7 @@ const VIEW = {
     const di = T.filter(o => isOn(o) && log[o.id]?.d).sort((x, y) => log[y.id].d.localeCompare(log[x.id].d) || (log[y.id].n || 0) - (log[x.id].n || 0)), line = o => { const [y, m, d] = log[o.id].d.split('-'), r = log[o.id].r; return soon(o, +d, MON[m - 1] + (y === TODAY.slice(0, 4) ? '' : ' ' + y), sub(o), r ? `<span class="s" role="img" aria-label="rated ${r} of 5">${[1, 2, 3, 4, 5].map(n => ic('star', n <= r ? 'on' : '')).join('')}</span>` : '') };
     return `${head('Me')}<dl class="facts"><div><dt>Movies</dt><dd>${mv[0]}<small>of ${mv[1]}</small></dd></div><div><dt>Series</dt><dd>${sr[0]}<small>of ${sr[1]}</small></dd></div><div><dt>Average rating</dt><dd>${avg}<small>${avg ? 'of 5' : 'rated so far'}</small></dd></div></dl>
     <section class="sec di"><h2>Diary</h2>${di.length ? (full ? di : di.slice(0, 12)).map(line).join('') : '<p class="fine">Titles you mark from now on show up here with their date.</p>'}${!full && di.length > 12 ? `<button class="btn gr more" data-a="diary">Show all ${di.length}</button>` : ''}</section>
-    <section class="sec"><h2>Your data</h2><div class="set"><button data-a="covers">Use my own cover pictures</button>${self === top ? '<button data-a="backup">Save a backup file</button><button data-a="restore">Load a file</button><button data-a="copy">Copy my progress link</button>' : ''}<button class="hold bad" data-hold="reset">Hold to start over</button></div><p class="fine">Progress, ratings, dates and your pictures stay in this browser. A backup file holds all of it, and Load a file brings it back here or on another phone. The link carries only what you watched and rated. Personal fan page, no link to Marvel.</p></section>`
+    <section class="sec"><h2>Your data</h2><div class="set"><button data-a="covers">Use my own cover pictures</button>${self === top ? `<button data-a="backup">Save a backup file<small>${lastFile()}</small></button><button data-a="restore">Load a file</button><button data-a="copy">Copy my progress link</button>` : ''}<button class="bad" data-a="over">Start over</button></div><p class="fine">Progress, ratings, dates and your pictures stay in this browser. A backup file holds all of it, and Load a file brings it back here or on another phone. The link carries only what you watched and rated. Personal fan page, no link to Marvel.</p></section>`
   },
   list() {
     const l = LID[page], [, b] = tally(l.all), top = ui.list === page;
@@ -165,7 +169,7 @@ function goList(id, o) {
 }
 function goCovers(id) { up.push(here()); page = id; cov = true; swap = false; at = Math.max(0, LID[id].all.findIndex(o => !own[o.id])); show(1); push() }
 function back(still) { const u = up.pop(); if (!u) return; page = u.page; cov = u.cov; folds = u.folds; ui.f = u.f; show(still ? undefined : -1); scrollTo(0, u.y) }
-addEventListener('popstate', e => { if (skip) { skip = false; return } if (D.open) return shut(); if (Q.open) return Q.close(); if ((e.state?.deep || 0) < up.length) back(e.hasUAVisualTransition) });
+addEventListener('popstate', e => { if (skip) { skip = false; return } const less = (e.state?.deep || 0) < up.length; if (D.open || Q.open) { if (less) push(); return D.open ? shut() : Q.close() } if (less) back(e.hasUAVisualTransition) }); // a swipe that closes a sheet leaves the page behind it, so its step goes back in
 
 /* a light tap under the finger: iPhones give one when a switch flips */
 let hap; const buzz = () => { try { if (navigator.vibrate) return navigator.vibrate(8); if (!hap) { hap = document.createElement('label'); hap.setAttribute('aria-hidden', 'true'); hap.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; hap.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.append(hap) } hap.click() } catch {} };
@@ -179,16 +183,17 @@ function toast(t, u = true, o = null) {
   s.hidden = !o; if (o) { s.dataset.i = o.i; s.innerHTML = five(o) } e.hidden = false; if (!CALM && fresh) e.animate([{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: EASE }); stay(o ? 6000 : 4200)
 }
 function mark(l, on, o = {}) {
-  TODAY = day();   l = l.filter(x => out(x) && isOn(x) !== on); if (!l.length) return l;
-  const full = LS.map(x => { const [a, b] = tally(x.all); return b && a === b }), was = l.map(x => log[x.id]);
-  l.forEach(x => { if (on) { seen.add(x.id); if (l.length === 1 && o.date !== false) log[x.id] = { ...log[x.id], d: TODAY, n: Date.now() } } else { seen.delete(x.id); delete log[x.id] } });
-  if (!o.un) hist.push({ l, on, was }); save('mwl-seen', [...seen]); save('mwl-log', log); fresh(l);
+  TODAY = day(); l = l.filter(x => (!on || may(x)) && isOn(x) !== on); if (!l.length) return l;
+  const full = LS.map(x => { const [a, b] = tally(x.all); return b && a === b }), was = l.map(x => log[x.id]), p = hist.at(-1);
+  const slip = on && !o.un && l.length === 1 && p && !p.on && p.l.length === 1 && p.l[0] === l[0] && Date.now() - p.t < 15e3 && p.was[0]; // unmarked by a slip a moment ago: the rating and the date come back
+  l.forEach(x => { if (on) { seen.add(x.id); if (slip) log[x.id] = slip; else if (l.length === 1 && o.date !== false) log[x.id] = { ...log[x.id], d: TODAY, n: Date.now() } } else { seen.delete(x.id); delete log[x.id] } });
+  if (!o.un) hist.push({ l, on, was, t: Date.now() }); save('mwl-seen', [...seen]); save('mwl-log', log); fresh(l); if (on) safe();
   if (!o.un) buzz(); if (on && !o.un && o.date !== false) { const d = LS.find((x, i) => { const [a, b] = tally(x.all); return b > 2 && a === b && !full[i] }); if (d) { const n = hist.length; setTimeout(() => { if (hist.length === n && !Q.open) toast(`${d.name} is complete`, true, l.length === 1 && !D.open ? l[0] : null) }, 700) } } return l
 }
 function undo() { const h = hist.pop(); hush(); if (!h) return; mark(h.l, !h.on, { un: true }); h.l.forEach((x, i) => { if (h.was[i]) log[x.id] = h.was[i]; else delete log[x.id] }); save('mwl-log', log); fresh(h.l) }
 /* change what is on screen in place */
 function fresh(l) {
-  if (cov) return; l.forEach(o => { $$(`#main [data-i="${o.i}"] .ck`).forEach(e => e.setAttribute('aria-checked', isOn(o))); $$(`.row[data-i="${o.i}"] small`).forEach(e => e.innerHTML = about(o)) });
+  if (cov) return; l.forEach(o => { $$(`#main [data-i="${o.i}"] .ck`).forEach(e => e.setAttribute('aria-checked', isOn(o))); $$(`.row[data-i="${o.i}"]`).forEach(e => { if (!$('.ck', e) === ticked(o)) e.outerHTML = row(o); else $('small', e).innerHTML = about(o) }) });
   if (page) {
     const x = LID[page]; if (ui.f) $('#pane').innerHTML = groups(x); else $$('.grp').forEach(e => { const g = x.g[e.dataset.g]; $('small', e.firstElementChild).textContent = count(g.l); const h = $$('.hold', e)[0]; if (h) h.textContent = holdText(g) });
     $('.acts .btn').disabled = !next(x.all)
@@ -220,7 +225,7 @@ const dated = o => log[o.id]?.d ? 'Watched on' : 'When did you watch it?';
 function fill() {
   const o = cur, on = isOn(o), ls = [...LS.filter(l => l.id !== 'every' && l.all.includes(o)), LID.every], [a, b] = out(o) ? [] : num(o);
   inSheet(`${TOP}<div class="top"><span class="tb">${cover(o)}</span><div><h2 tabindex="-1" autofocus>${ti(o.t)}</h2><p>${out(o) ? sub(o) : o.k}</p></div></div>
-  ${!out(o) ? `<p class="open"><span>Opens ${o.w}</span>${exact(o) ? `<span><b>${a}</b> ${b}</span>` : ''}</p>` : on ? `${stars(o)}<label class="ln">${dated(o)}<input type="date" id="wd" max="${TODAY}" value="${log[o.id]?.d || ''}"></label>` : `<button class="btn" data-a="mark" data-i="${o.i}">Mark as watched</button>${lucky ? '<button class="btn gr" data-a="random">Pick another</button>' : ''}`}
+  ${!out(o) ? `<p class="open"><span>Opens ${o.w}</span>${exact(o) ? `<span><b>${a}</b> ${b}</span>` : ''}</p>${may(o) ? `<button class="btn" data-a="mark" data-i="${o.i}">Mark as watched</button>` : ''}` : on ? `${stars(o)}<label class="ln">${dated(o)}<input type="date" id="wd" max="${TODAY}" value="${log[o.id]?.d || ''}"></label>` : `<button class="btn" data-a="mark" data-i="${o.i}">Mark as watched</button>${lucky ? '<button class="btn gr" data-a="random">Pick another</button>' : ''}`}
   <a class="ln" href="${imdb(o)}" target="_blank" rel="noopener">Open on IMDb</a><button class="ln" data-a="pic">${own[o.id] ? 'Change my cover picture' : 'Use my own cover picture'}</button>${own[o.id] ? '<button class="ln" data-a="unpic">Remove my cover picture</button>' : ''}${on ? `<button class="ln bad" data-a="unmark" data-i="${o.i}">Mark as not watched</button>` : ''}
   <p class="on3">On these lists</p><div class="chips">${ls.map(l => `<button data-a="jump" data-l="${l.id}">${esc(l.name)}</button>`).join('')}</div>`)
 }
@@ -228,7 +233,7 @@ function sheetUp(cls) { D.className = cls; hush(); if (!D.open) { D.showModal();
 function open(o, luck = false) { const again = D.open; cur = o; lucky = luck; fill(); sheetUp(''); if (again) enter($('#sheet .top'), 1) }
 let going = false; function shut() { if (!D.open || going) return; going = true; const end = () => { going = false; document.body.append($('#toast')); D.close(); D.style.transform = ''; cur = null }; if (CALM) return end(); D.animate([{ transform: getComputedStyle(D).transform }, { transform: 'translateY(105%)' }], { duration: 240, easing: 'cubic-bezier(.5,0,.8,.5)', fill: 'forwards' }).onfinish = e => { end(); e.target.cancel() } }
 D.addEventListener('cancel', e => { e.preventDefault(); shut() }); D.addEventListener('click', e => { if (e.target !== D) return; const r = D.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) shut() });
-D.addEventListener('change', e => { if (e.target.id === 'wd' && cur) { log[cur.id] = { ...log[cur.id], d: e.target.value || undefined }; save('mwl-log', log); e.target.parentNode.firstChild.textContent = dated(cur); if (tab === 3) render(true) } }); // the field itself stays: an iPhone keeps its calendar open on it
+D.addEventListener('change', e => { if (e.target.id === 'wd' && cur) { if (e.target.value > TODAY) { e.target.value = TODAY; toast('That day has not come yet', false) } log[cur.id] = { ...log[cur.id], d: e.target.value || undefined }; save('mwl-log', log); e.target.parentNode.firstChild.textContent = dated(cur); if (tab === 3) render(true) } }); // the field itself stays: an iPhone keeps its calendar open on it
 { let g = null; // pull the sheet down to close it. What lies behind never scrolls
   D.addEventListener('touchstart', e => { g = D.scrollTop <= 0 && !e.target.closest('input') ? { y: e.touches[0].clientY, d: 0, t: e.timeStamp } : null }, { passive: true });
   D.addEventListener('touchmove', e => { const no = () => { if (e.cancelable) e.preventDefault() }, y = e.touches[0].clientY; if (e.target === D && y < D.getBoundingClientRect().top) no(); if (!g) return; const d = y - g.y; if (d <= 0 && !g.on) { g = null; return } if (d > 6) g.on = true; if (g.on) { no(); g.d = Math.max(0, d); D.style.transform = `translateY(${g.d}px)` } }, { passive: false });
@@ -298,12 +303,16 @@ const ACT = {
     if (CALM) return end(); b.animate(on ? [{ height: 0, opacity: 0 }, { height: h + 'px', opacity: 1 }] : [{ height: h + 'px', opacity: 1 }, { height: 0, opacity: 0 }], { duration: 300, easing: EASE }).onfinish = end
   },
   open: e => open(at0(e)),
-  toggle(e) { const o = at0(e), on = !isOn(o); mark([o], on); if (!tab && !page) on ? toast(`${o.t} is watched`, true, o) : toast(`${o.t} is not watched`); else if (page && ui.f) toast(on ? 'Moved to watched' : 'Moved to not watched') },
-  mark: e => mark([at0(e)], true), unmark(e) { const o = at0(e); shut(); mark([o], false); setTimeout(toast, 260, `${o.t} is not watched`) }, rate: e => rate(at0(e), +e.dataset.n),
-  choose, lead: e => lead(e.dataset.l || page), list: e => goList(e.dataset.l), back() { if (history.state?.deep) history.back(); else back() }, jump(e) { const id = e.dataset.l, o = cur; shut(); setTimeout(() => page === id && !cov ? find(o) : goList(id, o), CALM ? 0 : 200) },
+  toggle(e) { const o = at0(e), on = !isOn(o); mark([o], on); if (!on) { $('#q')?.blur(); toast(`${o.t} is not watched`) } else if (!tab && !page) toast(`${o.t} is watched`, true, o); else if (page && ui.f) toast('Moved to watched'); else hush() },
+  mark: e => mark([at0(e)], true), unmark(e) { const o = at0(e); shut(); mark([o], false); setTimeout(toast, 260, `${o.t} is not watched`) }, rate(e) { if (!bye || !e.closest('#toast')) rate(at0(e), +e.dataset.n) },
+  choose, lead: e => lead(e.dataset.l || page), list: e => goList(e.dataset.l), back() { if (history.state?.deep) history.back(); else back() }, jump(e) { const id = e.dataset.l, o = cur; if (!o) return; shut(); setTimeout(() => page === id && !cov ? find(o) : goList(id, o), CALM ? 0 : 200) },
   quick, qend: () => Q.close(), qtoss: e => toss(e.dataset.y === '1'), qundo() { if (busy) return; const h = dh.pop(); if (!h) return; if (h.yes) { mark([h.o], false, { un: true }); hist.pop() } dq.unshift(h.o); pile() },
-  random, undo() { const f = tu; hush(); if (f) f(); else undo() }, shut, diary() { full = true; render(true) },
-  pic: () => $('#file').click(), pics: () => $('#files').click(), covers: () => goCovers(page || ui.list), cell: e => cell(+e.dataset.n), swap() { swap = !swap; dock() }, backup, restore: () => $('#bk').click(), copy,
+  random, undo() { if (bye) return; const f = tu; hush(); if (f) f(); else undo() }, shut, diary() { full = true; render(true) },
+  pic: () => $('#file').click(), pics: () => $('#files').click(), covers: () => goCovers(page || ui.list), cell: e => cell(+e.dataset.n), swap() { swap = !swap; dock() }, backup, later: () => quiet({}), restore: () => $('#bk').click(), copy,
+  over() {
+    const n = seen.size; if (!n) return toast('There is nothing to remove yet', false);
+    ask('Start over?', `This removes ${n} watched title${n === 1 ? '' : 's'} with ratings and dates. Your cover pictures stay.`, () => { shut(); setTimeout(() => { const l = mark([...T], false); toast(`${l.length} cleared`); stay(1e4) }, CALM ? 0 : 280) }, 'Remove it all', 'Keep my progress', self === top ? '<button class="btn gr" data-a="backup">Save a backup file first</button>' : '')
+  },
   async unpic() { const o = cur || LID[page].all[at]; try { const b = await picOf(o); await setPics([[o, null]]); toast('Picture removed', () => setPics([[o, b]])) } catch { toast('That picture could not be removed', false) } }
 };
 /* the title is on the list that is already open: show it there */
@@ -313,7 +322,7 @@ document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.targe
 document.addEventListener('keydown', e => { if (e.target.id === 'q' && e.key === 'Enter') e.target.blur(); if (Q.open) { if (e.key === 'ArrowRight') toss(true); if (e.key === 'ArrowLeft') toss(false) } });
 
 /* hold to confirm */
-let hd = null; const fire = b => { const k = b.dataset.hold; if (k === 'reset') { const l = mark([...T], false); if (l.length) toast(`${l.length} cleared`); return } const g = LID[page].g[k], [a, c] = tally(g.l), on = a < c, l = mark(g.l, on); toast(on ? `${l.length} marked as watched` : `${l.length} cleared`) };
+let hd = null; const fire = b => { const g = LID[page].g[b.dataset.hold], [a, c] = tally(g.l), on = a < c, l = mark(on ? g.l.filter(out) : g.l, on); toast(on ? `${l.length} marked as watched` : `${l.length} cleared`) };
 addEventListener('pointerdown', e => { const b = e.target.closest?.('.hold'); if (!b || e.button) return; const t0 = performance.now(); hd = b; const st = t => { if (hd !== b) return; const u = Math.max(0, Math.min(1, (t - t0) / 650)); b.style.setProperty('--h', u); if (u < 1) return requestAnimationFrame(st); hd = null; b.style.removeProperty('--h'); fire(b) }; requestAnimationFrame(st) });
 addEventListener('pointerup', () => { if (hd) { hd.style.removeProperty('--h'); hd = null; toast('Keep holding until it fills', false) } }); addEventListener('pointercancel', () => { if (hd) { hd.style.removeProperty('--h'); hd = null } });
 addEventListener('click', e => { const b = e.target.closest?.('.hold'); if (b && e.detail === 0) fire(b) }); addEventListener('contextmenu', e => { if (e.target.closest?.('.hold,#pile,.tb,.cv')) e.preventDefault() });
@@ -322,7 +331,7 @@ document.addEventListener('touchstart', () => {}, { passive: true }); // without
 
 /* ---------- progress link: one bit for each title, then one digit for each rating ---------- */
 const pack = () => { const b = new Uint8Array(Math.ceil(T.length / 8)); T.forEach(o => { if (isOn(o)) b[o.i >> 3] |= 1 << (o.i & 7) }); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '') };
-const unpack = s => { try { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return T.filter(o => out(o) && b.charCodeAt(o.i >> 3) >> (o.i & 7) & 1) } catch { return [] } };
+const unpack = s => { try { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return T.filter(o => may(o) && b.charCodeAt(o.i >> 3) >> (o.i & 7) & 1) } catch { return [] } };
 async function copy() { const r = T.map(o => log[o.id]?.r || 0).join('').replace(/0+$/, ''), u = location.href.split('#')[0] + '#p=' + pack() + (r ? '&r=' + r : ''); try { await navigator.clipboard.writeText(u); toast('Progress link copied', false) } catch { prompt('Copy this link', u) } }
 function incoming() {
   const m = location.hash.match(/^#p=([\w-]*)(?:&r=([0-5]*))?/); if (!m) return; const l = unpack(m[1]), n = l.filter(o => !isOn(o)).length, r = m[2] || ''; history.replaceState(null, '', location.pathname + location.search);
@@ -330,29 +339,35 @@ function incoming() {
   ask('Add this progress?', `The link adds ${n} watched title${n === 1 ? '' : 's'}${r ? ' and your ratings' : ''} to this device. Nothing here is removed.`, () => { [...r].forEach((c, i) => { if (+c && T[i] && !log[T[i].id]?.r) log[T[i].id] = { ...log[T[i].id], r: +c } }); save('mwl-log', log); mark(l, true, { date: false }); shut(); held = null; render(true); setTimeout(toast, 300, n ? `${n} added` : 'Ratings added', n > 0) })
 }
 /* ---------- backup: progress, dates, ratings and pictures in one file ---------- */
+/* All of it is only in this browser. So the browser is asked to keep it, and once a month a line on Up next asks for a backup file */
+let asked = false; function safe() { if (asked) return; asked = true; const s = navigator.storage; s?.persisted?.().then(p => p || s.persist?.()).catch(() => {}) }
+const saved = () => Object(load('mwl-saved', {})), quiet = v => { save('mwl-saved', { ...saved(), ...v, q: TODAY }); $('.keep')?.remove() }; // d: the day of the last file, n: titles in it, q: quiet since
+const due = () => { const k = saved(); return self === top && seen.size > 9 && seen.size !== k.n && !(away(k.q || '2000-01-01') > -30) };
+const remind = () => due() ? `<section class="keep"><p><b>Save a backup file</b>Your progress is only ${APP ? 'on this phone' : 'in this browser'}. Keep a copy in Files or iCloud.</p><div><button class="btn" data-a="backup">Save it</button><button class="btn gr" data-a="later">Not now</button></div></section>` : '';
 async function backup() {
   try {
-    const ps = await Promise.all(T.filter(o => own[o.id]).map(async o => [o.id, await picOf(o)])), head = new TextEncoder().encode(JSON.stringify({ seen: [...seen], log, pics: ps.map(([k, b]) => [k, b.byteLength]) }));
+    let lost = false; const ps = (await Promise.all(T.filter(o => own[o.id]).map(async o => [o.id, await picOf(o).catch(() => null)]))).filter(p => p[1] || (lost = true, false)), head = new TextEncoder().encode(JSON.stringify({ seen: [...seen], log, pics: ps.map(([k, b]) => [k, b.byteLength]) }));
     const f = new File(['MWL1', new Uint32Array([head.length]), head, ...ps.map(p => p[1])], `watch-list-${TODAY}.mwl`, { type: 'application/octet-stream' });
-    if (!FINE && navigator.canShare?.({ files: [f] })) try { return await navigator.share({ files: [f] }) } catch (e) { if (e.name === 'AbortError') return }
-    const a = document.createElement('a'), u = a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 6e4)
+    const done = () => { quiet({ d: TODAY, n: seen.size }); if (tab === 3 && !page) render(true); toast(lost ? 'Saved, but some pictures could not be read' : 'Backup saved', false) };
+    if (!FINE && navigator.canShare?.({ files: [f] })) try { await navigator.share({ files: [f] }); return done() } catch (e) { if (e.name === 'AbortError') return }
+    const a = document.createElement('a'), u = a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 6e4); done()
   } catch { toast('The backup could not be made', false) }
 }
 $('#bk').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const a = await f.slice(0, 8).arrayBuffer(); if (new TextDecoder().decode(a.slice(0, 4)) !== 'MWL1') throw 0;
-    const n = new DataView(a).getUint32(4, true), h = JSON.parse(await f.slice(8, 8 + n).text()), by = Object.fromEntries(T.map(o => [o.id, o])), ps = []; let p = 8 + n;
-    for (const [k, z] of h.pics) { if (by[k]) ps.push([by[k], await f.slice(p, p + z).arrayBuffer()]); p += z }
-    const l = h.seen.map(k => by[k]).filter(o => o && out(o)), m = l.filter(o => !isOn(o)).length, c = ps.length;
+    const n = new DataView(a).getUint32(4, true), h = JSON.parse(await f.slice(8, 8 + n).text()), by = new Map(T.map(o => [o.id, o])), ps = []; let p = 8 + n;
+    for (const [k, z] of h.pics || []) { if (!(z > 0 && p + z <= f.size)) throw 0; if (by.has(k)) ps.push([by.get(k), await f.slice(p, p + z).arrayBuffer()]); p += z }
+    const l = h.seen.map(k => by.get(k)).filter(o => o && may(o)), m = l.filter(o => !isOn(o)).length, c = ps.length;
     ask('Load this file?', `It adds ${[m && `${m} watched title${m === 1 ? '' : 's'}`, c && `${c} picture${c === 1 ? '' : 's'}`].filter(Boolean).join(' and ') || 'nothing new'}.${c ? ' Where a title already has your picture, the one in the file takes its place.' : ''} Nothing else here changes.`, async () => {
-      for (const [k, v] of Object.entries(h.log || {})) if (by[k]) log[k] = { ...(/^\d{4}-\d\d-\d\d$/.test(v.d) && { d: v.d }), ...([1, 2, 3, 4, 5].includes(v.r) && { r: v.r }), ...(+v.n && { n: +v.n }), ...log[k] };
+      for (const [k, v] of Object.entries(h.log || {})) if (by.has(k)) log[k] = { ...tidy(v), ...log[k] };
       save('mwl-log', log); mark(l, true, { date: false }); shut(); held = null; try { if (c) await setPics(ps); else render(true); setTimeout(toast, 300, 'File loaded', false) } catch { setTimeout(toast, 300, 'The pictures did not fit in this browser', false) }
     })
   } catch { toast('That file was not made by this app', false) }
 };
-function ask(h, p, yes) { cur = null; inSheet(`<div class="grab"></div><h2 tabindex="-1" autofocus>${h}</h2><p class="fine">${p}</p><button class="btn" id="yes">Add to this device</button><button class="ln" data-a="shut">Not now</button>`); sheetUp('as'); $('#yes').onclick = e => { e.target.disabled = true; yes() } }
-addEventListener('hashchange', incoming); addEventListener('storage', e => { if (e.key === 'mwl-seen' || e.key === 'mwl-log') { seen = new Set(load('mwl-seen', [])); log = load('mwl-log', {}); held = null; render(true) } });
+function ask(h, p, yes, go = 'Add to this device', no = 'Not now', more = '') { cur = null; inSheet(`<div class="grab"></div><h2 tabindex="-1" autofocus>${h}</h2><p class="fine">${p}</p>${more}<button class="btn" id="yes">${go}</button><button class="ln" data-a="shut">${no}</button>`); sheetUp('as'); $('#yes').onclick = e => { e.target.disabled = true; yes() } }
+addEventListener('hashchange', incoming); addEventListener('storage', e => { if (e.key === 'mwl-seen' || e.key === 'mwl-log') { [seen, log] = read(); held = null; render(true) } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && day() !== TODAY) { TODAY = day(); held = null; if (!D.open && !Q.open) render(true) } }); // left open overnight: the countdowns move on
 
 /* ---------- the edges of the iPhone screen ---------- */
@@ -365,6 +380,14 @@ function edges() {
   root.classList.toggle('app', APP); root.classList.toggle('over', APP && st > 0); if (APP && st > 0 && up && miss > 20 && miss < 100) root.style.setProperty('--sb', '0px'); else root.style.removeProperty('--sb')
 }
 edges(); new ResizeObserver(edges).observe(probe);
-let begun = false; const begin = () => { if (!begun) { begun = true; render(); incoming() } }; pics.then(n => { if (begun && n) render(true); begin() }); setTimeout(begin, 300); // drawn once, with your pictures, but never later than that
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+let begun = false; const begin = () => { if (!begun) { begun = true; unwind(); render(); incoming(); if (APP && seen.size) safe() } }; pics.then(n => { if (begun && n) render(true); begin() }); setTimeout(begin, 300); // drawn once, with your pictures, but never later than that
+/* The app opens from its saved copy, and a new version is saved behind it. It shows at once if nothing was touched yet, otherwise when the app comes back to the front */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const sw = navigator.serviceWorker; let had = !!sw.controller, ready = false, used = false, left = 0;
+  const swapIn = () => { if (ready && !up.length && !D.open && !Q.open && !adding && document.activeElement?.id !== 'q') location.reload() };
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { used = true }, { capture: true, once: true });
+  sw.addEventListener('controllerchange', () => { ready = had; had = true; if (!used) swapIn() });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) left = Date.now(); else if (Date.now() - left > 6e4) swapIn() });
+  sw.register('sw.js').catch(() => {})
+}
 }
