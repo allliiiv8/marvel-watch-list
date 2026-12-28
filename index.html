@@ -2,23 +2,24 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' blob: data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-x1OzgRKW7kdoDvBdBtRvdYz+btMzOty9WCUY7ylO+7s='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' blob: data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <title>Marvel watch list</title>
-<meta name="claude:search" content="Marvel watch list as a show tracker: the next title to watch in one big card with a tick, the next one of every other list you started, countdowns to the titles that are coming, and progress for the MCU films, all series, X-Men, every other film universe and each hero. Ratings, watch dates, a diary, random pick, quick check, search and own cover pictures, on white with red. Similar to TV Time, Trakt or Letterboxd.">
+<meta name="claude:search" content="Marvel watch list as a show tracker: the next title to watch in one big card with a tick, the next one of every other list you started, countdowns to the titles that are coming, and progress for the MCU films, all series, X-Men, every other film universe and each hero. Ratings, watch dates, a diary, random pick, quick check, search and own cover pictures, dark or light, with red. Similar to TV Time, Trakt or Letterboxd.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="description" content="218 Marvel movies and series, what to watch next, and how far you are.">
-<meta name="theme-color" content="#ffffff">
-<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Watch list">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preload" href="vendor/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=20">
+<script>try{const l=JSON.parse(localStorage.getItem('mwl-look'));if(l==='light'||l==='auto'&&matchMedia('(prefers-color-scheme:light)').matches)document.documentElement.classList.add('light')}catch{}</script>
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <main id="main"></main>
@@ -35,7 +36,7 @@
 <input type="file" id="file" accept="image/*" hidden>
 <input type="file" id="files" accept="image/*" multiple hidden>
 <input type="file" id="bk" hidden>
-<script src="data.js?v=20"></script>
-<script src="app.js?v=20"></script>
+<script src="data.js?v=21"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>

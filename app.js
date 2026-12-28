@@ -131,6 +131,7 @@ const VIEW = {
     const di = T.filter(o => isOn(o) && log[o.id]?.d).sort((x, y) => log[y.id].d.localeCompare(log[x.id].d) || (log[y.id].n || 0) - (log[x.id].n || 0)), line = o => { const [y, m, d] = log[o.id].d.split('-'), r = log[o.id].r; return soon(o, +d, MON[m - 1] + (y === TODAY.slice(0, 4) ? '' : ' ' + y), sub(o), r ? `<span class="s" role="img" aria-label="rated ${r} of 5">${[1, 2, 3, 4, 5].map(n => ic('star', n <= r ? 'on' : '')).join('')}</span>` : '') };
     return `${head('Me')}<dl class="facts"><div><dt>Movies</dt><dd>${mv[0]}<small>of ${mv[1]}</small></dd></div><div><dt>Series</dt><dd>${sr[0]}<small>of ${sr[1]}</small></dd></div><div><dt>Average rating</dt><dd>${avg}<small>${avg ? 'of 5' : 'rated so far'}</small></dd></div></dl>
     <section class="sec di"><h2>Diary</h2>${di.length ? (full ? di : di.slice(0, 12)).map(line).join('') : '<p class="fine">Titles you mark from now on show up here with their date.</p>'}${!full && di.length > 12 ? `<button class="btn gr more" data-a="diary">Show all ${di.length}</button>` : ''}</section>
+    <section class="sec"><h2>Appearance</h2>${seg(LOOKS, LOOKS.indexOf(look), 'look')}</section>
     <section class="sec"><h2>Your data</h2><div class="set"><button data-a="covers">Use my own cover pictures</button>${self === top ? `<button data-a="backup">Save a backup file<small>${lastFile()}</small></button><button data-a="restore">Load a file</button><button data-a="copy">Copy my progress link</button>` : ''}<button class="bad" data-a="over">Start over</button></div><p class="fine">Progress, ratings, dates and your pictures stay in this browser. A backup file holds all of it, and Load a file brings it back here or on another phone. The link carries only what you watched and rated. Personal fan page, no link to Marvel.</p></section>`
   },
   list() {
@@ -155,7 +156,8 @@ function render(quiet) {
 const enter = (e, d) => { if (!CALM && e) e.animate([{ opacity: 0, transform: `translateX(${d * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASE }) };
 function show(d) { hush(); render(); scrollTo(0, 0); if (d !== undefined) enter($('#main'), d) }
 /* another part of the same page: the switch slides, only what is under it changes */
-function turn(b, n, d, html) { const g = b.parentNode; g.style.setProperty('--i', n); $$('button', g).forEach((e, k) => e.setAttribute('aria-pressed', k === n)); hush(); scrollTo(0, 0); $('#pane').innerHTML = html; enter($('#pane'), d) }
+const press = (b, n) => { const g = b.parentNode; g.style.setProperty('--i', n); $$('button', g).forEach((e, k) => e.setAttribute('aria-pressed', k === n)) };
+function turn(b, n, d, html) { press(b, n); hush(); scrollTo(0, 0); $('#pane').innerHTML = html; enter($('#pane'), d) }
 
 /* ---------- moving between pages ---------- */
 /* one level down is a list, or the covers of a list. Each step remembers where its parent was */
@@ -298,7 +300,8 @@ const ACT = {
   },
   part(e) { const n = +e.dataset.n, d = Math.sign(n - part); if (!d) return; part = n; held = null; turn(e, n, d, PANE[n]()); $('h1').textContent = WATCH[n]; $('#luck').hidden = !!n },
   sect(e) { const n = +e.dataset.n, d = Math.sign(n - sect); if (!d) return; sect = n; turn(e, n, d, cards(n)) },
-  filter(e) { const n = +e.dataset.n; if (SHOW[n][0] === ui.f) return; ui.f = SHOW[n][0]; folds = unfold(LID[page]); const g = e.parentNode, y = scrollY; g.style.setProperty('--i', n); $$('button', g).forEach((b, k) => b.setAttribute('aria-pressed', k === n)); hush(); $('#pane').innerHTML = groups(LID[page]); scrollTo(0, Math.min(y, g.offsetTop - 20)); enter($('#pane'), 0) },
+  look(e) { const n = +e.dataset.n; if (LOOKS[n] === look) return; look = LOOKS[n]; save('mwl-look', look.toLowerCase()); const go = () => { press(e, LOOKS.indexOf(look)); paint() }; if (CALM || !document.startViewTransition) go(); else document.startViewTransition(go).ready.catch(() => {}) },
+  filter(e) { const n = +e.dataset.n; if (SHOW[n][0] === ui.f) return; ui.f = SHOW[n][0]; folds = unfold(LID[page]); const g = e.parentNode, y = scrollY; press(e, n); hush(); $('#pane').innerHTML = groups(LID[page]); scrollTo(0, Math.min(y, g.offsetTop - 20)); enter($('#pane'), 0) },
   fold(e) {
     const s = e.closest('.grp'), k = +s.dataset.g, b = s.lastElementChild, on = folds[k] = !folds[k]; e.setAttribute('aria-expanded', on); b.getAnimations().forEach(a => a.cancel()); if (on) b.innerHTML = inside(LID[page].g[k]); const h = b.scrollHeight, end = () => { if (!folds[k]) b.innerHTML = '' };
     if (CALM) return end(); b.animate(on ? [{ height: 0, opacity: 0 }, { height: h + 'px', opacity: 1 }] : [{ height: h + 'px', opacity: 1 }, { height: 0, opacity: 0 }], { duration: 300, easing: EASE }).onfinish = end
@@ -374,9 +377,15 @@ function ask(h, p, yes, go = 'Add to this device', no = 'Not now', more = '') { 
 addEventListener('hashchange', incoming); addEventListener('storage', e => { if (e.key === 'mwl-seen' || e.key === 'mwl-log') { [seen, log] = read(); held = null; render(true) } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && day() !== TODAY) { TODAY = day(); held = null; if (!D.open && !Q.open) render(true) } }); // left open overnight: the countdowns move on
 
+/* ---------- dark or light ---------- */
+/* the first line of this is in index.html, so a light page does not start dark */
+const LOOKS = ['Dark', 'Light', 'Auto'], sun = matchMedia('(prefers-color-scheme:light)'); let look = LOOKS.find(x => x.toLowerCase() === load('mwl-look')) || LOOKS[0];
+function paint() { const l = look === 'Light' || look === 'Auto' && sun.matches; root.classList.toggle('light', l); $('meta[name=theme-color]').content = l ? '#ffffff' : '#000000' }
+paint(); sun.addEventListener('change', paint);
+
 /* ---------- the edges of the iPhone screen ---------- */
-/* An icon that was added with the old, dark version draws the page under the clock (class "over"). There iOS can also leave the last 59 points of the screen out
-   of the page: that strip is white like the bar, so the bar gives up its own room for the home line and its labels stay where a thumb expects them */
+/* On the Home Screen the page is drawn under the clock (class "over"). There iOS can also leave the last 59 points of the screen out
+   of the page: that strip has the color of the page, like the bar, so the bar gives up its own room for the home line and its labels stay where a thumb expects them */
 const APP = navigator.standalone === true || matchMedia('(display-mode:standalone)').matches, probe = document.createElement('div');
 probe.style.cssText = 'position:fixed;inset:0 auto 0 0;width:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none'; document.body.append(probe);
 function edges() {
