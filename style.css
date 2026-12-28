@@ -157,6 +157,9 @@ nobr{white-space:nowrap}
 #dock p{padding-bottom:11px}#dock p b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dock small{display:block}
 #dock div{display:flex;gap:8px}#dock .btn{min-height:48px;padding:0 16px;white-space:nowrap}#dock .btn:first-child{flex:1}#dock [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 
+/* the dice while it rolls */
+#die{position:fixed;z-index:10;inset:0;width:100%;height:100%;touch-action:none}#die::before{content:"";position:absolute;inset:0 0 -120px;background:var(--veil);animation:veil .24s both}#die.out::before{display:none}#die canvas,#die i{position:absolute;left:0;top:0;pointer-events:none}#die i{background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent)}@keyframes veil{from{opacity:0}}.off svg{visibility:hidden}
+
 /* sheet */
 dialog{border:0;color:var(--ink);background:var(--up)}dialog::backdrop{background:var(--veil)}html:has(dialog[open]){overflow:hidden}
 #sheet{--fill:var(--fill2);--line:var(--line2);width:100%;max-width:620px;max-height:calc(100dvh - var(--st) - 20px);margin:auto auto 0;border-radius:26px 26px 0 0;padding:26px 20px calc(max(var(--sb),8px) + 12px);box-shadow:0 120px 0 var(--up);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}

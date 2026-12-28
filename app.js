@@ -244,7 +244,59 @@ D.addEventListener('change', e => { if (e.target.id === 'wd' && cur) { if (e.tar
   D.addEventListener('touchend', end); D.addEventListener('touchcancel', end) }
 function choose() { cur = null; inSheet(`${TOP}<h2 tabindex="-1" autofocus>First in Up next</h2>${SECT.map(([id, h]) => `<h3>${h}</h3>${LS.filter(l => l.sec === id).map(l => `<button class="ln" data-a="lead" data-l="${l.id}" aria-pressed="${l.id === ui.list}"><span>${ti(l.name)}</span>${l.id === ui.list ? ic('check') : `<small>${count(l.all)}</small>`}</button>`).join('')}`).join('')}`); sheetUp('ch') }
 function lead(id) { ui.list = id; keep(); held = null; const l = LID[id]; if (D.open) { shut(); $('#pane').innerHTML = PANE[0](); enter($('#pane'), 1); return scrollTo(0, 0) } render(true); toast(`${l.name} is now first in Up next`, false) }
-function random() { const l = LID[ui.list], n = next(l.all), p = l.all.filter(o => out(o) && !isOn(o) && o !== cur), r = p.length > 1 ? p.filter(o => o !== n) : p; if (!r.length) return toast(`Nothing ${cur ? 'else ' : ''}left to pick on this list`, false); open(r[Math.random() * r.length | 0], true) }
+function random(b) {
+  if (die) return die(); const l = LID[ui.list], n = next(l.all), p = l.all.filter(o => out(o) && !isOn(o) && o !== cur), r = p.length > 1 ? p.filter(o => o !== n) : p;
+  if (!r.length) return toast(`Nothing ${cur ? 'else ' : ''}left to pick on this list`, false); roll(b, () => open(r[Math.random() * r.length | 0], true))
+}
+
+/* ---------- the dice: it leaves its button, tumbles, bounces twice and comes to rest. A tap ends it at once ---------- */
+let die = null; const where = () => `${tab} ${page} ${D.open}`; // die ends the roll that is running
+const unit = v => { const n = Math.hypot(...v); return v.map(x => x / n) }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], by = (m, v) => m.map(r => dot(r, v)), times = (a, b) => a.map(r => [0, 1, 2].map(k => r[0] * b[0][k] + r[1] * b[1][k] + r[2] * b[2][k]));
+const spin = ([x, y, z], a) => { const c = Math.cos(a), s = Math.sin(a), d = 1 - c; return [[c + x * x * d, x * y * d - z * s, x * z * d + y * s], [y * x * d + z * s, c + y * y * d, y * z * d - x * s], [z * x * d - y * s, z * y * d + x * s, c + z * z * d]] }; // a turn around an axis
+/* a cube with round edges, from -1 to 1: 6 flat sides, 12 edges in three strips, 8 corners in small triangles */
+const DIE = (() => {
+  const F = .74, R = 1 - F, N = 3, out = [], put = (a, b, c, v) => { const p = []; p[a] = v[0]; p[b] = v[1]; p[c] = v[2]; return p }, on = (v, s) => v.map((x, i) => s[i] * F + R * x), add = (p, n) => out.push({ p, n: unit(n) }), mid = l => [0, 1, 2].map(i => l.reduce((t, v) => t + v[i], 0));
+  for (const s of [-1, 1]) for (const a of [0, 1, 2]) add([[-F, -F], [F, -F], [F, F], [-F, F]].map(([x, y]) => put(a, (a + 1) % 3, (a + 2) % 3, [s, x, y])), put(a, (a + 1) % 3, (a + 2) % 3, [s, 0, 0]));
+  const arc = k => [Math.cos(k / N * Math.PI / 2), Math.sin(k / N * Math.PI / 2)];
+  for (const a of [0, 1, 2]) for (const s of [-1, 1]) for (const t of [-1, 1]) for (let k = 0; k < N; k++) {
+    const q = (k, z) => { const [c, d] = arc(k); return put((a + 1) % 3, (a + 2) % 3, a, [s * (F + R * c), t * (F + R * d), z * F]) }, [c, d] = arc(k + .5); add([q(k, -1), q(k + 1, -1), q(k + 1, 1), q(k, 1)], put((a + 1) % 3, (a + 2) % 3, a, [s * c, t * d, 0]))
+  }
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+    const v = (i, j) => unit([x * i, y * j, z * (N - i - j)].map(w => Math.sign(w) * Math.sin(Math.abs(w) / N * Math.PI / 2))), tri = (...l) => add(l.map(w => on(w, [x, y, z])), mid(l));
+    for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) { tri(v(i, j), v(i + 1, j), v(i, j + 1)); if (i + j < N - 1) tri(v(i + 1, j), v(i + 1, j + 1), v(i, j + 1)) }
+  }
+  const G = .43, at = { 1: [[0, 0]], 2: [[-G, -G], [G, G]], 3: [[-G, -G], [0, 0], [G, G]], 4: [[-G, -G], [G, G], [-G, G], [G, -G]], 5: [[-G, -G], [G, G], [-G, G], [G, -G], [0, 0]], 6: [[-G, -G], [-G, 0], [-G, G], [G, -G], [G, 0], [G, G]] };
+  [6, 5, 4, 1, 2, 3].forEach((n, i) => { out[i].dots = at[n].map(([x, y]) => Array.from({ length: 22 }, (_, k) => put(i % 3, (i + 1) % 3, (i + 2) % 3, [i < 3 ? -1 : 1, x + .165 * Math.cos(k * Math.PI / 11), y + .165 * Math.sin(k * Math.PI / 11)]))) }); return out
+})();
+function roll(b, then) {
+  const cv = document.createElement('canvas'), g = cv.getContext('2d'); if (CALM || !g) return then();
+  const el = document.createElement('button'), sh = document.createElement('i'), home = D.open ? D : document.body, here = where(), r = b.getBoundingClientRect(), S = Math.min(60, innerWidth * .15), B = Math.ceil(S * 3.9), K = Math.min(3, devicePixelRatio || 1), X = innerWidth / 2, Y = innerHeight * .47, x0 = r.left + r.width / 2, y0 = r.top + r.height / 2, hop = Math.min(S * 1.5, Math.max((Y - y0) * .3, (y0 - S) * .8)); // it never jumps off the top
+  el.id = 'die'; el.dataset.a = 'skip'; el.tabIndex = -1; el.setAttribute('aria-hidden', 'true'); cv.width = cv.height = B * K; cv.style.width = cv.style.height = B + 'px'; sh.style.cssText = `width:${S * 3}px;height:${S * 2.3}px`; el.append(sh, cv); hush(); home.append(el); b.classList.add('off');
+  /* the table: x to the right, y up, z toward you. The eye looks down on it. The way it goes gives the axis that it rolls around */
+  const q = Math.PI / 2, any = n => Math.random() * n, eye = spin([1, 0, 0], .92), yaw = spin([0, 1, 0], .42 + any(.24)), way = unit([X - x0 || .01, 0, Y - y0]), side = x0 > X + 20 ? -1 : 1, a1 = unit([way[2], .3 * side, -way[0]]), a2 = unit([way[2] + .3, -.25 * side, -way[0]]);
+  const ax = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]].map(v => by(yaw, v)).sort((m, n) => dot(n, a1) - dot(m, a1))[0], rest = times(yaw, times(spin([1, 0, 0], q * (any(4) | 0)), times(spin([0, 0, 1], q * (any(4) | 0)), spin([0, 1, 0], q * (any(4) | 0)))));
+  const MS = [470, 330, 215, 170], W = [8.6 + any(1.2), 4.5 + any(.6), q], last = times(spin(ax, -W[2]), rest), two = times(spin(a2, -W[1]), last), light = unit([-.5, .72, .62]), half = unit([light[0], light[1], light[2] + 1]), tone = [[78, 8, 16], [205, 18, 32], [255, 92, 100]], dx = side * S * -.75;
+  let raf = 0, t0 = 0, hits = 0;
+  const frame = now => {
+    if (die !== end) return; raf = requestAnimationFrame(frame); t0 = t0 || now; let t = now - t0, i = 0; while (i < 3 && t >= MS[i]) t -= MS[i++]; if (i > hits) { hits = i; buzz() } if (i === 3 && t >= MS[3]) return end();
+    const u = Math.min(1, t / MS[i]), up = 4 * u * (1 - u), grow = 1 - (1 - u) ** 2;
+    const [x, y, k, m, h] = i === 0 ? [x0 + (X + dx - x0) * u, y0 + (Y - y0) * u - hop * up, 8 / S + (1 - 8 / S) * grow, times(spin(a1, -W[0] * (1 - u)), two), 1 - u * u] : i === 1 ? [X + dx * (1 - u * .8), Y - S * 1.25 * up, 1 + .08 * up, times(spin(a2, -W[1] * (1 - u)), last), .55 * up] : i === 2 ? [X + dx * .2 * (1 - u), Y - S * .3 * up, 1, times(spin(ax, -W[2] * (1 - u)), rest), .14 * up] : [X, Y, 1, times(spin(ax, .07 * (1 - u) ** 2 * Math.sin(u * 9)), rest), 0]; // h: how far it is from the table
+    draw(times(eye, m), S * k); cv.style.transform = `translate3d(${x - B / 2}px,${y - B / 2}px,0)`; sh.style.opacity = 1 - h; sh.style.transform = `translate3d(${x - S * 1.3}px,${Y - S * .55}px,0) scale(${1 - .4 * h})`
+  };
+  const draw = (m, s) => {
+    g.setTransform(K, 0, 0, K, B * K / 2, B * K / 2); g.clearRect(-B / 2, -B / 2, B, B); g.lineJoin = 'round'; const see = v => { const [x, y, z] = by(m, v), f = 10 / (10 - z); return [x * f * s, -y * f * s] }, path = l => { g.beginPath(); l.forEach((v, i) => g[i ? 'lineTo' : 'moveTo'](...see(v))); g.closePath() };
+    for (const f of DIE) {
+      const n = by(m, f.n), c = by(m, f.p[0]); if (n[2] * 10 <= dot(n, c)) continue; // it looks away
+      const a = Math.max(0, Math.min(1, .5 + .5 * dot(n, light))), h = Math.max(0, dot(n, half)) ** 26 * .42, [p, w] = a < .5 ? [0, a * 2] : [1, a * 2 - 1], rgb = tone[p].map((v, i) => Math.round((v + (tone[p + 1][i] - v) * w) * (1 - h) + 255 * h));
+      g.fillStyle = g.strokeStyle = `rgb(${rgb})`; g.lineWidth = .8; path(f.p); g.fill(); g.stroke(); if (f.dots) { g.fillStyle = `rgba(255,255,255,${.62 + .38 * a})`; for (const l of f.dots) { path(l); g.fill() } }
+    }
+  };
+  const end = die = () => {
+    if (die !== end) return; die = null; cancelAnimationFrame(raf); b.classList.remove('off'); if (here !== where()) return el.remove(); // the page changed under it
+    then(); delete el.dataset.a; el.style.pointerEvents = 'none'; if (home === D) D.append(el); else el.className = 'out'; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' }).onfinish = () => el.remove()
+  };
+  raf = requestAnimationFrame(frame)
+}
 $('#file').onchange = async e => { const f = e.target.files[0], o = cur; e.target.value = ''; if (!f || !o) return; try { await setPics([[o, await shrink(f)]]); navigator.storage?.persist?.().catch(() => {}) } catch { toast('That picture could not be saved', false) } };
 
 /* ---------- covers: your own pictures, many at a time ---------- */
@@ -311,7 +363,7 @@ const ACT = {
   mark: e => mark([at0(e)], true), unmark(e) { const o = at0(e); shut(); mark([o], false); setTimeout(toast, 260, `${o.t} is not watched`) }, rate(e) { if (!bye || !e.closest('#toast')) rate(at0(e), +e.dataset.n) },
   choose, lead: e => lead(e.dataset.l || page), list: e => goList(e.dataset.l), back() { if (history.state?.deep) history.back(); else back() }, jump(e) { const id = e.dataset.l, o = cur; if (!o) return; shut(); setTimeout(() => page === id && !cov ? find(o) : goList(id, o), CALM ? 0 : 200) },
   quick, qend: () => Q.close(), qtoss: e => toss(e.dataset.y === '1'), qundo() { if (busy) return; const h = dh.pop(); if (!h) return; if (h.yes) { mark([h.o], false, { un: true }); hist.pop() } dq.unshift(h.o); pile() },
-  random, undo() { if (bye) return; const f = tu; hush(); if (f) f(); else undo() }, shut, diary() { full = true; render(true) },
+  random, skip: () => die?.(), undo() { if (bye) return; const f = tu; hush(); if (f) f(); else undo() }, shut, diary() { full = true; render(true) },
   pic: () => $('#file').click(), pics: () => $('#files').click(), covers: () => goCovers(page || ui.list), cell: e => cell(+e.dataset.n), swap() { swap = !swap; dock() }, backup, later: () => quiet({}), restore: () => $('#bk').click(), copy,
   over() {
     const n = seen.size; if (!n) return toast('There is nothing to remove yet', false);

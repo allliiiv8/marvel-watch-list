@@ -3,7 +3,7 @@
 A watch tracker for 218 Marvel movies and series. It opens on the next title to watch, one tap marks it, and the one after it takes its place.
 
 - Watch, in three parts: Up next (the next title of your first list on a big card, then the next one of every other list you started), Coming (how many days are left) and Progress (every list with a bar)
-- Rate a title right after marking it, or let the dice pick one
+- Rate a title right after marking it, or tap the dice: it tumbles across the screen and picks one from your first list
 - Lists: everything by year, the MCU films from Iron Man to Secret Wars, every series, X-Men, one list for each other world, and one for each hero. Arrows open and close the groups, and a hold marks a whole group
 - Quick check: go through a list one cover at a time
 - Search, and a diary with dates and ratings
