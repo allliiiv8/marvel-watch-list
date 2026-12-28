@@ -55,7 +55,7 @@ function lay(t, W, h, cap) {
     L.forEach((l, i) => { if (i < L.length - 1 && WEAK.test(l.at(-1))) q -= .04; if (l.slice(0, -1).some(x => x.endsWith(':'))) q -= .05; if (i && l.length < 2 && LONE.test(l[0])) q -= 9 });
     if (!best || q > best.q) best = { q, z, s }
   }
-  return { z: Math.floor(best.z * 1000) / 1000, l: best.s.length, h: best.s.map(esc).join('<br>') }
+  return { z: Math.floor(best.z * 1000) / 1000, l: best.s.length, h: best.s.map(esc).join('<br>'), s: best.s }
 }
 const cover = o => { if (own[o.id]) return `<span class="cv pic"><img src="${own[o.id]}" alt="" draggable="false"></span>`; const x = o.c ||= lay(o.t, WC, .78, .4); return `<span class="cv ${o.a}" aria-hidden="true"><b style="--z:${x.z}">${x.h}</b></span>` };
 const big = o => { const x = o.b ||= lay(o.t, WB, .71, .36); return `<b class="big" style="--z:${x.z};--l:${x.l}">${x.h}</b>` };
@@ -171,7 +171,7 @@ function goList(id, o) {
 }
 function goCovers(id) { up.push(here()); page = id; cov = true; swap = false; at = Math.max(0, LID[id].all.findIndex(o => !own[o.id])); show(1); push() }
 function back(still) { const u = up.pop(); if (!u) return; page = u.page; cov = u.cov; folds = u.folds; ui.f = u.f; show(still ? undefined : -1); scrollTo(0, u.y) }
-addEventListener('popstate', e => { if (skip) { skip = false; return } const less = (e.state?.deep || 0) < up.length; if (D.open || Q.open) { if (less) push(); return D.open ? shut() : Q.close() } if (less) back(e.hasUAVisualTransition) }); // a swipe that closes a sheet leaves the page behind it, so its step goes back in
+addEventListener('popstate', e => { if (skip) { skip = false; return } const less = (e.state?.deep || 0) < up.length; if (die || D.open || Q.open) { if (less) push(); return die ? die() : D.open ? shut() : Q.close() } if (less) back(e.hasUAVisualTransition) }); // a swipe that closes a sheet leaves the page behind it, so its step goes back in
 
 /* a light tap under the finger: iPhones give one when a switch flips */
 let hap; const buzz = () => { try { if (navigator.vibrate) return navigator.vibrate(8); if (!hap) { hap = document.createElement('label'); hap.setAttribute('aria-hidden', 'true'); hap.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; hap.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.append(hap) } hap.click() } catch {} };
@@ -181,7 +181,7 @@ let hap; const buzz = () => { try { if (navigator.vibrate) return navigator.vibr
 let tt, tu; const stay = ms => { clearTimeout(tt); tt = setTimeout(hush, ms) };
 let bye = null; function hush() { clearTimeout(tt); const e = $('#toast'); if (e.hidden || bye) return; if (CALM) return e.hidden = true; bye = e.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 180, easing: 'ease-in' }); bye.onfinish = () => { bye = null; e.hidden = true } }
 function toast(t, u = true, o = null) {
-  tu = typeof u === 'function' ? u : null; const e = $('#toast'), s = $('.stars', e), fresh = e.hidden || !!bye; if (bye) { bye.cancel(); bye = null } ($('dialog[open]') || document.body).append(e); $('#toast p span').textContent = t; $('#toast p button').hidden = !u;
+  tu = typeof u === 'function' ? u : null; const e = $('#toast'), s = $('.stars', e), fresh = e.hidden || !!bye; if (bye) { bye.cancel(); bye = null } (D.open ? D : Q.open ? Q : document.body).append(e); $('#toast p span').textContent = t; $('#toast p button').hidden = !u;
   s.hidden = !o; if (o) { s.dataset.i = o.i; s.innerHTML = five(o) } e.hidden = false; if (!CALM && fresh) e.animate([{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: EASE }); stay(o ? 6000 : 4200)
 }
 function mark(l, on, o = {}) {
@@ -232,7 +232,8 @@ function fill() {
   <a class="ln" href="${imdb(o)}" target="_blank" rel="noopener">Open on IMDb</a><button class="ln" data-a="pic">${own[o.id] ? 'Change my cover picture' : 'Use my own cover picture'}</button>${own[o.id] ? '<button class="ln" data-a="unpic">Remove my cover picture</button>' : ''}${on ? `<button class="ln bad" data-a="unmark" data-i="${o.i}">Mark as not watched</button>` : ''}
   <p class="on3">On these lists</p><div class="chips">${ls.map(l => `<button data-a="jump" data-l="${l.id}">${esc(l.name)}</button>`).join('')}</div>`)
 }
-function sheetUp(cls) { D.className = cls; hush(); if (!D.open) { D.showModal(); if (!CALM) D.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 420, easing: EASE }) } D.scrollTop = 0 }
+const rise = () => { if (!CALM) D.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 420, easing: EASE }) };
+function sheetUp(cls) { D.className = cls; hush(); if (!D.open) { D.showModal(); rise() } D.scrollTop = 0 }
 function open(o, luck = false) { const again = D.open; cur = o; lucky = luck; fill(); sheetUp(''); if (again) enter($('#sheet .top'), 1) }
 let going = false; function shut() { if (!D.open || going) return; going = true; const end = () => { going = false; document.body.append($('#toast')); D.close(); D.style.transform = ''; cur = null }; if (CALM) return end(); D.animate([{ transform: getComputedStyle(D).transform }, { transform: 'translateY(105%)' }], { duration: 240, easing: 'cubic-bezier(.5,0,.8,.5)', fill: 'forwards' }).onfinish = e => { end(); e.target.cancel() } }
 D.addEventListener('cancel', e => { e.preventDefault(); shut() }); D.addEventListener('click', e => { if (e.target !== D) return; const r = D.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) shut() });
@@ -245,57 +246,45 @@ D.addEventListener('change', e => { if (e.target.id === 'wd' && cur) { if (e.tar
 function choose() { cur = null; inSheet(`${TOP}<h2 tabindex="-1" autofocus>First in Up next</h2>${SECT.map(([id, h]) => `<h3>${h}</h3>${LS.filter(l => l.sec === id).map(l => `<button class="ln" data-a="lead" data-l="${l.id}" aria-pressed="${l.id === ui.list}"><span>${ti(l.name)}</span>${l.id === ui.list ? ic('check') : `<small>${count(l.all)}</small>`}</button>`).join('')}`).join('')}`); sheetUp('ch') }
 function lead(id) { ui.list = id; keep(); held = null; const l = LID[id]; if (D.open) { shut(); $('#pane').innerHTML = PANE[0](); enter($('#pane'), 1); return scrollTo(0, 0) } render(true); toast(`${l.name} is now first in Up next`, false) }
 function random(b) {
-  if (die) return die(); const l = LID[ui.list], n = next(l.all), p = l.all.filter(o => out(o) && !isOn(o) && o !== cur), r = p.length > 1 ? p.filter(o => o !== n) : p;
-  if (!r.length) return toast(`Nothing ${cur ? 'else ' : ''}left to pick on this list`, false); roll(b, () => open(r[Math.random() * r.length | 0], true))
+  if (die) return die(); if (going) return; const l = LID[ui.list], n = next(l.all), p = l.all.filter(o => out(o) && !isOn(o) && o !== cur), r = p.length > 1 ? p.filter(o => o !== n) : p;
+  if (!r.length) return toast(`Nothing ${cur ? 'else ' : ''}left to pick on this list`, false); roll(b, r[Math.random() * r.length | 0])
 }
 
-/* ---------- the dice: it leaves its button, tumbles, bounces twice and comes to rest. A tap ends it at once ---------- */
-let die = null; const where = () => `${tab} ${page} ${D.open}`; // die ends the roll that is running
-const unit = v => { const n = Math.hypot(...v); return v.map(x => x / n) }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], by = (m, v) => m.map(r => dot(r, v)), times = (a, b) => a.map(r => [0, 1, 2].map(k => r[0] * b[0][k] + r[1] * b[1][k] + r[2] * b[2][k]));
-const spin = ([x, y, z], a) => { const c = Math.cos(a), s = Math.sin(a), d = 1 - c; return [[c + x * x * d, x * y * d - z * s, x * z * d + y * s], [y * x * d + z * s, c + y * y * d, y * z * d - x * s], [z * x * d - y * s, z * y * d + x * s, c + z * z * d]] }; // a turn around an axis
-/* a cube with round edges, from -1 to 1: 6 flat sides, 12 edges in three strips, 8 corners in small triangles */
-const DIE = (() => {
-  const F = .74, R = 1 - F, N = 3, out = [], put = (a, b, c, v) => { const p = []; p[a] = v[0]; p[b] = v[1]; p[c] = v[2]; return p }, on = (v, s) => v.map((x, i) => s[i] * F + R * x), add = (p, n) => out.push({ p, n: unit(n) }), mid = l => [0, 1, 2].map(i => l.reduce((t, v) => t + v[i], 0));
-  for (const s of [-1, 1]) for (const a of [0, 1, 2]) add([[-F, -F], [F, -F], [F, F], [-F, F]].map(([x, y]) => put(a, (a + 1) % 3, (a + 2) % 3, [s, x, y])), put(a, (a + 1) % 3, (a + 2) % 3, [s, 0, 0]));
-  const arc = k => [Math.cos(k / N * Math.PI / 2), Math.sin(k / N * Math.PI / 2)];
-  for (const a of [0, 1, 2]) for (const s of [-1, 1]) for (const t of [-1, 1]) for (let k = 0; k < N; k++) {
-    const q = (k, z) => { const [c, d] = arc(k); return put((a + 1) % 3, (a + 2) % 3, a, [s * (F + R * c), t * (F + R * d), z * F]) }, [c, d] = arc(k + .5); add([q(k, -1), q(k + 1, -1), q(k + 1, 1), q(k, 1)], put((a + 1) % 3, (a + 2) % 3, a, [s * c, t * d, 0]))
-  }
-  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
-    const v = (i, j) => unit([x * i, y * j, z * (N - i - j)].map(w => Math.sign(w) * Math.sin(Math.abs(w) / N * Math.PI / 2))), tri = (...l) => add(l.map(w => on(w, [x, y, z])), mid(l));
-    for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) { tri(v(i, j), v(i + 1, j), v(i, j + 1)); if (i + j < N - 1) tri(v(i + 1, j), v(i + 1, j + 1), v(i, j + 1)) }
-  }
-  const G = .43, at = { 1: [[0, 0]], 2: [[-G, -G], [G, G]], 3: [[-G, -G], [0, 0], [G, G]], 4: [[-G, -G], [G, G], [-G, G], [G, -G]], 5: [[-G, -G], [G, G], [-G, G], [G, -G], [0, 0]], 6: [[-G, -G], [-G, 0], [-G, G], [G, -G], [G, 0], [G, G]] };
-  [6, 5, 4, 1, 2, 3].forEach((n, i) => { out[i].dots = at[n].map(([x, y]) => Array.from({ length: 22 }, (_, k) => put(i % 3, (i + 1) % 3, (i + 2) % 3, [i < 3 ? -1 : 1, x + .165 * Math.cos(k * Math.PI / 11), y + .165 * Math.sin(k * Math.PI / 11)]))) }); return out
-})();
-function roll(b, then) {
-  const cv = document.createElement('canvas'), g = cv.getContext('2d'); if (CALM || !g) return then();
-  const el = document.createElement('button'), sh = document.createElement('i'), home = D.open ? D : document.body, here = where(), r = b.getBoundingClientRect(), S = Math.min(60, innerWidth * .15), B = Math.ceil(S * 3.9), K = Math.min(3, devicePixelRatio || 1), X = innerWidth / 2, Y = innerHeight * .47, x0 = r.left + r.width / 2, y0 = r.top + r.height / 2, hop = Math.min(S * 1.5, Math.max((Y - y0) * .3, (y0 - S) * .8)); // it never jumps off the top
-  el.id = 'die'; el.dataset.a = 'skip'; el.tabIndex = -1; el.setAttribute('aria-hidden', 'true'); cv.width = cv.height = B * K; cv.style.width = cv.style.height = B + 'px'; sh.style.cssText = `width:${S * 3}px;height:${S * 2.3}px`; el.append(sh, cv); hush(); home.append(el); b.classList.add('off');
-  /* the table: x to the right, y up, z toward you. The eye looks down on it. The way it goes gives the axis that it rolls around */
-  const q = Math.PI / 2, any = n => Math.random() * n, eye = spin([1, 0, 0], .92), yaw = spin([0, 1, 0], .42 + any(.24)), way = unit([X - x0 || .01, 0, Y - y0]), side = x0 > X + 20 ? -1 : 1, a1 = unit([way[2], .3 * side, -way[0]]), a2 = unit([way[2] + .3, -.25 * side, -way[0]]);
-  const ax = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]].map(v => by(yaw, v)).sort((m, n) => dot(n, a1) - dot(m, a1))[0], rest = times(yaw, times(spin([1, 0, 0], q * (any(4) | 0)), times(spin([0, 0, 1], q * (any(4) | 0)), spin([0, 1, 0], q * (any(4) | 0)))));
-  const MS = [470, 330, 215, 170], W = [8.6 + any(1.2), 4.5 + any(.6), q], last = times(spin(ax, -W[2]), rest), two = times(spin(a2, -W[1]), last), light = unit([-.5, .72, .62]), half = unit([light[0], light[1], light[2] + 1]), tone = [[78, 8, 16], [205, 18, 32], [255, 92, 100]], dx = side * S * -.75;
-  let raf = 0, t0 = 0, hits = 0;
-  const frame = now => {
-    if (die !== end) return; raf = requestAnimationFrame(frame); t0 = t0 || now; let t = now - t0, i = 0; while (i < 3 && t >= MS[i]) t -= MS[i++]; if (i > hits) { hits = i; buzz() } if (i === 3 && t >= MS[3]) return end();
-    const u = Math.min(1, t / MS[i]), up = 4 * u * (1 - u), grow = 1 - (1 - u) ** 2;
-    const [x, y, k, m, h] = i === 0 ? [x0 + (X + dx - x0) * u, y0 + (Y - y0) * u - hop * up, 8 / S + (1 - 8 / S) * grow, times(spin(a1, -W[0] * (1 - u)), two), 1 - u * u] : i === 1 ? [X + dx * (1 - u * .8), Y - S * 1.25 * up, 1 + .08 * up, times(spin(a2, -W[1] * (1 - u)), last), .55 * up] : i === 2 ? [X + dx * .2 * (1 - u), Y - S * .3 * up, 1, times(spin(ax, -W[2] * (1 - u)), rest), .14 * up] : [X, Y, 1, times(spin(ax, .07 * (1 - u) ** 2 * Math.sin(u * 9)), rest), 0]; // h: how far it is from the table
-    draw(times(eye, m), S * k); cv.style.transform = `translate3d(${x - B / 2}px,${y - B / 2}px,0)`; sh.style.opacity = 1 - h; sh.style.transform = `translate3d(${x - S * 1.3}px,${Y - S * .55}px,0) scale(${1 - .4 * h})`
-  };
-  const draw = (m, s) => {
-    g.setTransform(K, 0, 0, K, B * K / 2, B * K / 2); g.clearRect(-B / 2, -B / 2, B, B); g.lineJoin = 'round'; const see = v => { const [x, y, z] = by(m, v), f = 10 / (10 - z); return [x * f * s, -y * f * s] }, path = l => { g.beginPath(); l.forEach((v, i) => g[i ? 'lineTo' : 'moveTo'](...see(v))); g.closePath() };
-    for (const f of DIE) {
-      const n = by(m, f.n), c = by(m, f.p[0]); if (n[2] * 10 <= dot(n, c)) continue; // it looks away
-      const a = Math.max(0, Math.min(1, .5 + .5 * dot(n, light))), h = Math.max(0, dot(n, half)) ** 26 * .42, [p, w] = a < .5 ? [0, a * 2] : [1, a * 2 - 1], rgb = tone[p].map((v, i) => Math.round((v + (tone[p + 1][i] - v) * w) * (1 - h) + 255 * h));
-      g.fillStyle = g.strokeStyle = `rgb(${rgb})`; g.lineWidth = .8; path(f.p); g.fill(); g.stroke(); if (f.dots) { g.fillStyle = `rgba(255,255,255,${.62 + .38 * a})`; for (const l of f.dots) { path(l); g.fill() } }
-    }
-  };
-  const end = die = () => {
-    if (die !== end) return; die = null; cancelAnimationFrame(raf); b.classList.remove('off'); if (here !== where()) return el.remove(); // the page changed under it
-    then(); delete el.dataset.a; el.style.pointerEvents = 'none'; if (home === D) D.append(el); else el.className = 'out'; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' }).onfinish = () => el.remove()
-  };
-  raf = requestAnimationFrame(frame)
+/* ---------- the dice. How the die looks and moves is in dice.js ---------- */
+let die = null; const Box = document.createElement('dialog'); Box.id = 'die'; Box.setAttribute('aria-label', 'Rolling the dice'); // die ends the roll that is running
+/* the title page is made ready behind the roll. The cover comes out of the die and lands on it */
+function roll(b, o) {
+  if (CALM || !glass.boot()) return open(o, true);
+  const again = D.open, r = b.getBoundingClientRect(); let ready = false, place = null; const slot = () => $('#sheet .top .tb'), fillIn = () => { if (ready) return; ready = true; cur = o; lucky = true; fill(); D.scrollTop = 0; slot().style.visibility = 'hidden' };
+  hush(); b.classList.add('off'); if (!again) { fillIn(); D.className = 'wait'; D.showModal(); D.scrollTop = 0 } document.body.append(Box); Box.showModal();
+  const go = glass.roll({
+    box: Box, from: [r.left + r.width / 2, r.top + r.height / 2, 8], tap: buzz, slot: () => place, dark: fillIn,
+    page() { fillIn(); D.classList.remove('wait'); const s = slot(), c = s?.getBoundingClientRect(); if (c) place = { x: c.left, y: c.top, w: c.width, h: c.height, r: parseFloat(getComputedStyle(s).borderTopLeftRadius) }; if (!again) rise() },
+    done(whole) { die = null; b.classList.remove('off'); const s = slot(); if (s) s.style.visibility = ''; if (whole) buzz(); Box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: whole ? 90 : 200, fill: 'forwards' }).onfinish = e => { Box.close(); Box.remove(); e.target.cancel(); glass.rest(); if (!D.contains(document.activeElement)) $('h2', D)?.focus({ preventScroll: true }) } }
+  });
+  die = go.end; art(o).then(go.send).catch(() => {})
+}
+Box.addEventListener('click', () => die?.()); Box.addEventListener('cancel', e => { e.preventDefault(); die?.() }); Box.addEventListener('close', () => { if (!Box.open) die?.() }); // a tap or Escape ends the roll
+/* a cover as a picture for the die: your own one, or the same drawing that the styles make */
+async function art(o) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), W = c.width = 512, H = c.height = 768, TAU = Math.PI * 2;
+  if (own[o.id]) { const m = new Image(); m.src = own[o.id]; await m.decode(); const k = Math.max(W / m.naturalWidth, H / m.naturalHeight), w = m.naturalWidth * k, h = m.naturalHeight * k; g.drawImage(m, (W - w) / 2, (H - h) / 2, w, h); return c }
+  const e = document.createElement('i'); e.className = o.a; document.body.append(e); const v = getComputedStyle(e), [b, s, a] = ['--b', '--s', '--a'].map(n => v.getPropertyValue(n).trim()); e.remove();
+  const box = (f, x, y, w, h) => { g.fillStyle = f; g.fillRect(x * W, y * H, w * W, h * H) }, disc = (f, x, y, r, q = r) => { g.fillStyle = f; g.beginPath(); g.ellipse(x * W, y * H, r, q, 0, 0, TAU); g.fill() }, far = (x, y) => Math.hypot(Math.max(x, 1 - x) * W, Math.max(y, 1 - y) * H), all = f => box(f, 0, 0, 1, 1);
+  ({
+    a() { all(s); disc(a, .5, .36, .212 * far(.5, .36)); box(b, 0, .601, 1, .4) },
+    b() { const R = far(.92, .06); all(b); for (let i = 6; i >= 0; i--) { disc(s, .92, .06, (i * .16 + .0815) * R); if (i) disc(b, .92, .06, i * .16 * R) } },
+    c() { all(b); g.fillStyle = s; for (let i = 0; i < 20; i++) { g.beginPath(); g.moveTo(W, .62 * H); g.arc(W, .62 * H, 2 * H, Math.PI + i * TAU / 20, Math.PI + (i * 18 + 9.15) * TAU / 360); g.fill() } },
+    d() { const t = 122 * TAU / 360, x = Math.sin(t), y = -Math.cos(t), l = (W * Math.abs(x) + H * Math.abs(y)) / 2, f = g.createLinearGradient(W / 2 - x * l, H / 2 - y * l, W / 2 + x * l, H / 2 + y * l); [[0, s], [.44, s], [.443, a], [.5, a], [.503, b]].forEach(k => f.addColorStop(...k)); all(f) },
+    e() { all(b); [[.04, .42, s], [.27, .6, s], [.5, .78, a], [.73, .56, s], [.96, .36, s]].forEach(([x, h, f]) => box(f, x * .85, 1 - h, .15, h)) },
+    f() { all(s); disc(a, .88, .74, .85 * W, .42 * H); disc(b, .18, .7, .75 * W, .34 * H) },
+    g() { all(b); box(s, .251, 0, .75, .45); box(s, .501, 0, .5, .302); box(a, .751, 0, .25, .152) },
+    h() { all(b); for (let i = 0; i < 24; i++) disc(s, .125 + i % 4 * .25, .0833 + (i >> 2) * .1666, .35 * Math.hypot(W / 8, H / 12)) },
+    i() { all(s); disc(a, .56, .32, .333 * far(.56, .32)); disc(b, .74, .24, .273 * far(.74, .24)) },
+    j() { all(b); box(s, .21, .114, .58, .62); box(a, .37, .2268, .26, .46) }
+  })[o.a.at(-1)]();
+  const f = g.createLinearGradient(0, 0, 0, H); [[0, 0], [.34, 0], [.66, .5], [1, .82]].forEach(([p, x]) => f.addColorStop(p, `rgba(0,0,0,${x})`)); all(f);
+  const x = o.c ||= lay(o.t, WC, .78, .4), z = x.z * .828 * W; g.fillStyle = '#fff'; g.font = `800 ${z}px "Archivo Cover","Arial Narrow",sans-serif`; g.letterSpacing = z * .002 + 'px'; x.s.forEach((t, i) => g.fillText(t, .086 * W, .9427 * H + ((i - x.s.length) * .94 + .804) * z)); return c
 }
 $('#file').onchange = async e => { const f = e.target.files[0], o = cur; e.target.value = ''; if (!f || !o) return; try { await setPics([[o, await shrink(f)]]); navigator.storage?.persist?.().catch(() => {}) } catch { toast('That picture could not be saved', false) } };
 
@@ -363,7 +352,7 @@ const ACT = {
   mark: e => mark([at0(e)], true), unmark(e) { const o = at0(e); shut(); mark([o], false); setTimeout(toast, 260, `${o.t} is not watched`) }, rate(e) { if (!bye || !e.closest('#toast')) rate(at0(e), +e.dataset.n) },
   choose, lead: e => lead(e.dataset.l || page), list: e => goList(e.dataset.l), back() { if (history.state?.deep) history.back(); else back() }, jump(e) { const id = e.dataset.l, o = cur; if (!o) return; shut(); setTimeout(() => page === id && !cov ? find(o) : goList(id, o), CALM ? 0 : 200) },
   quick, qend: () => Q.close(), qtoss: e => toss(e.dataset.y === '1'), qundo() { if (busy) return; const h = dh.pop(); if (!h) return; if (h.yes) { mark([h.o], false, { un: true }); hist.pop() } dq.unshift(h.o); pile() },
-  random, skip: () => die?.(), undo() { if (bye) return; const f = tu; hush(); if (f) f(); else undo() }, shut, diary() { full = true; render(true) },
+  random, undo() { if (bye) return; const f = tu; hush(); if (f) f(); else undo() }, shut, diary() { full = true; render(true) },
   pic: () => $('#file').click(), pics: () => $('#files').click(), covers: () => goCovers(page || ui.list), cell: e => cell(+e.dataset.n), swap() { swap = !swap; dock() }, backup, later: () => quiet({}), restore: () => $('#bk').click(), copy,
   over() {
     const n = seen.size; if (!n) return toast('There is nothing to remove yet', false);
@@ -427,7 +416,7 @@ $('#bk').onchange = async e => {
 };
 function ask(h, p, yes, go = 'Add to this device', no = 'Not now', more = '') { cur = null; inSheet(`<div class="grab"></div><h2 tabindex="-1" autofocus>${h}</h2><p class="fine">${p}</p>${more}<button class="btn" id="yes">${go}</button><button class="ln" data-a="shut">${no}</button>`); sheetUp('as'); $('#yes').onclick = e => { e.target.disabled = true; yes() } }
 addEventListener('hashchange', incoming); addEventListener('storage', e => { if (e.key === 'mwl-seen' || e.key === 'mwl-log') { [seen, log] = read(); held = null; render(true) } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && day() !== TODAY) { TODAY = day(); held = null; if (!D.open && !Q.open) render(true) } }); // left open overnight: the countdowns move on
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !CALM) setTimeout(glass.warm, 900); if (!document.hidden && day() !== TODAY) { TODAY = day(); held = null; if (!D.open && !Q.open) render(true) } }); // left open overnight: the countdowns move on
 
 /* ---------- dark or light ---------- */
 /* the first line of this is in index.html, so a light page does not start dark */
@@ -445,7 +434,7 @@ function edges() {
   root.classList.toggle('app', APP); root.classList.toggle('over', APP && st > 0); if (APP && st > 0 && up && miss > 20 && miss < 100) root.style.setProperty('--sb', '0px'); else root.style.removeProperty('--sb')
 }
 edges(); new ResizeObserver(edges).observe(probe);
-let begun = false; const begin = () => { if (!begun) { begun = true; unwind(); render(); incoming(); if (APP && seen.size) safe() } }; pics.then(n => { if (begun && n) render(true); begin() }); setTimeout(begin, 300); // drawn once, with your pictures, but never later than that
+let begun = false; const begin = () => { if (!begun) { begun = true; unwind(); render(); incoming(); if (APP && seen.size) safe(); if (!CALM) setTimeout(glass.warm, 900) } }; pics.then(n => { if (begun && n) render(true); begin() }); setTimeout(begin, 300); // drawn once, with your pictures, but never later than that
 /* The app opens from its saved copy, and a new version is saved behind it. It shows at once if nothing was touched yet, otherwise when the app comes back to the front */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const sw = navigator.serviceWorker; let had = !!sw.controller, ready = false, used = false, left = 0;

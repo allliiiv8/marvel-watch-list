@@ -1,5 +1,5 @@
 // Keeps the app working without a connection. Raise V here and in index.html with every release, or phones keep the version they have.
-const V = 22, C = 'mwl-' + V, F = ['./', `style.css?v=${V}`, `data.js?v=${V}`, `app.js?v=${V}`, 'vendor/inter.woff2', 'manifest.webmanifest', 'icon-192.png'];
+const V = 23, C = 'mwl-' + V, F = ['./', `style.css?v=${V}`, `data.js?v=${V}`, `dice.js?v=${V}`, `app.js?v=${V}`, 'vendor/inter.woff2', 'manifest.webmanifest', 'icon-192.png'];
 const same = async a => a.ok && (await a.clone().text()).includes('?v=' + V); // the page of this version, not of the one before or after it
 addEventListener('install', e => {
   skipWaiting(); e.waitUntil((async () => {
