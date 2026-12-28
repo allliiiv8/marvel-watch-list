@@ -27,8 +27,8 @@ if(n>1.5)d=min(d,min(length(u-G),length(u+G)));if(n>3.5)d=min(d,min(length(u-vec
 return smoothstep(px,-px,d-.178);}
 vec3 through(vec3 q){vec3 o=(q-uX)*uM,d=KEY*uM,m=1./abs(d),a=-o*sign(d),n=(a-uB)*m,f=(a+uB)*m;float in_=max(max(n.x,n.y),n.z),out_=min(min(f.x,f.y),f.z);if(out_<0.)return vec3(1.);
 vec3 g=(n-f.yzx)/(m+m.yzx),k=(n-f.zxy)/(m+m.zxy);float s=max(max(max(g.x,g.y),g.z),max(max(k.x,k.y),k.z)),e=.035+.085*max(0.,min(in_,out_));if(s>e)return vec3(1.);
-float w=max(out_-in_,0.),sp=max(pips(o+d*max(in_,0.),.03+e),pips(o+d*out_,.03+e));
-return mix(vec3(1.),exp(-SIG*uSig*(w*.8+.12))*(mix(.30,1.,smoothstep(.0,.5,w))+.45*smoothstep(.35,.62,w)*smoothstep(1.05,.70,w))*(1.-.75*sp),smoothstep(e,-e,s));}
+float w=max(out_-in_,0.),sp=max(pips(o+d*max(in_,0.),.03+e),pips(o+d*out_,.03+e)),far=smoothstep(.15,.36,e),v=mix(.30,1.,smoothstep(.0,.5,w))+.45*smoothstep(.35,.62,w)*smoothstep(1.05,.70,w); // far: high above the table all of it runs together
+return mix(vec3(1.),exp(-SIG*uSig*(w*.8+.12))*mix(v*(1.-.75*sp),.82,far),smoothstep(e,-e,s));}
 float pool(vec3 q){vec2 u=(q.xz-vec2(-.6,-1.2))*vec2(.115,.105);return .10+.90*exp(-dot(u,u)*2.1);}
 vec3 table(vec3 T,float m){return vec3(.046,.047,.052)*m*T+vec3(.60,.018,.016)*(1.-T.g)*T.r*m*.36;}
 vec3 meets(vec3 p,vec3 d,float k){vec3 w=uX+uM*p,v=uM*d;if(v.y>-.002)return room(v,k);
@@ -60,7 +60,7 @@ if(cov<.999){
 if(rd.y<-.01){vec3 q=uC-rd*(uC.y/rd.y);float m=pool(q);vec3 l=vec3(.046,.047,.052)*m,v=q-uX;
 if(uFloor>0.){vec3 T=vec3(1.);if(length(v.xz+KEY.xz*(uX.y/KEY.y))<2.3+.1*uX.y)T=mix(T,through(q),uFloor);
 float near=length(v.xz);if(near<4.)l=table(T,m)*mix(1.-uFloor*.85*exp(-1.9*max(0.,sd(v*uM)))*sat(1.5-.42*(uX.y-1.)),1.,.35*(1.-T.g));else l=table(T,m);
-vec3 r=vec3(rd.x,-rd.y,rd.z),c=cross(v,r);if(dot(c,c)<3.2&&uX.y<3.6){float mc;vec3 oo=v*uM,dd=r*uM;float tt=march(oo,dd,px*1.5,mc);if(tt>0.){vec3 h=oo+dd*tt;float hh=(uX+uM*h).y;l=mix(l,glass(h,dd,nrm(h,px*2.),px*1.6,false),mc*uFloor*exp(-hh*.95)*(.12+.9*fres(-rd.y)));}}}
+vec3 r=vec3(rd.x,-rd.y,rd.z),c=cross(v,r);if(dot(c,c)<3.2&&uX.y<3.6){float mc;vec3 oo=v*uM,dd=r*uM;float tt=march(oo,dd,px*1.5,mc);if(tt>0.){vec3 h=oo+dd*tt,n=nrm(h,px*2.);float hh=(uX+uM*h).y,fl=smoothstep(.94,.998,max(max(abs(n.x),abs(n.y)),abs(n.z)));l=mix(l,glass(h,dd,n,px*1.6,false),mc*fl*uFloor*exp(-hh*.95)*(.12+.9*fres(-rd.y)));}}}
 col=film(l)*uStage;al=uStage;}
 else{col=film(vec3(.0046,.0047,.0052))*uStage;al=uStage;}
 col+=(hash(gl_FragCoord.xy)-.5)/255.*uStage;}
@@ -125,18 +125,20 @@ gl_FragColor=vec4(col,al);}`;
 
   /* ---------- the drawing board ---------- */
   let cv, gl, prog, U, stop = null, no = false; // stop: ends the roll that is running. no: this browser cannot draw it
-  /* warm() hands the program to the graphics chip and does not wait for it, so it can run while the page is used. boot() takes it when it is needed */
+  /* warm() hands the program to the graphics chip and does not wait for it, so it can run while the page is used. When the chip has it, boot() makes everything ready.
+     A press on the dice calls boot() too, in case it comes earlier */
   function warm() {
     if (no || gl && !gl.isContextLost()) return; cv = document.createElement('canvas'); cv.width = cv.height = 1; U = null; gl = cv.getContext('webgl', { alpha: true, antialias: false, depth: false, stencil: false }); if (!gl) return no = true;
     cv.addEventListener('webglcontextlost', () => stop?.()); prog = gl.createProgram(); // the phone took the drawing board away
-    for (const [t, c] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const x = gl.createShader(t); gl.shaderSource(x, c); gl.compileShader(x); gl.attachShader(prog, x) } gl.bindAttribLocation(prog, 0, 'a'); gl.linkProgram(prog)
+    for (const [t, c] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const x = gl.createShader(t); gl.shaderSource(x, c); gl.compileShader(x); gl.attachShader(prog, x) } gl.bindAttribLocation(prog, 0, 'a'); gl.linkProgram(prog); gl.flush();
+    const x = gl.getExtension('KHR_parallel_shader_compile'), look = () => { if (U || gl.isContextLost()) return; if (!x || gl.getProgramParameter(prog, x.COMPLETION_STATUS_KHR)) boot(); else setTimeout(look, 200) }; setTimeout(look, x ? 200 : 2500)
   }
   function boot() {
     warm(); if (no) return false; if (U) return true; if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { no = !gl.isContextLost(); return false } gl.useProgram(prog); const [P, C] = [gl.TEXTURE_2D, gl.CLAMP_TO_EDGE];
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     U = {}; for (let i = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS); i--;) { const n = gl.getActiveUniform(prog, i).name; U[n] = gl.getUniformLocation(prog, n) }
     gl.bindTexture(P, gl.createTexture()); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, C], [gl.TEXTURE_WRAP_T, C]]) gl.texParameteri(P, k, v);
-    gl.texImage2D(P, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.clearColor(0, 0, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); return true // the first drawing makes the browser get everything ready
+    gl.texImage2D(P, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.clearColor(0, 0, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); return true // the first drawing makes the browser get the rest ready
   }
 
   /* ---------- the way of the die ---------- */
