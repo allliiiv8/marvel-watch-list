@@ -15,7 +15,7 @@ const T = TITLES.map(([t, y, k, d, w, f], i) => {
 /* one color for each list on the Progress page */
 const TINT = ['#d9121f', '#e07a00', '#1660d8', '#0a8a8f', '#7a33d6', '#c2246e'], USE = '005123415230415203415203142503142503'; // which of the six each list takes, in the order of LISTS
 const LS = LISTS.map(([id, name, sec, gs], i) => { const g = gs.map(([n, l]) => ({ n, l: l.map(i => T[i]) })); return { id, name, sec, g, all: g.flatMap(x => x.l), c: TINT[USE[i] ?? i % 6] } }), LID = Object.fromEntries(LS.map(l => [l.id, l]));
-const tidy = v => ({ ...(/^\d{4}-\d\d-\d\d$/.test(v?.d) && { d: v.d }), ...([1, 2, 3, 4, 5].includes(v?.r) && { r: v.r }), ...(+v?.n && { n: +v.n }) }); // a date, a rating and the moment of marking, and nothing else
+const tidy = v => ({ ...(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v?.d) && { d: v.d }), ...([1, 2, 3, 4, 5].includes(v?.r) && { r: v.r }), ...(+v?.n && { n: +v.n }) }); // a date, a rating and the moment of marking, and nothing else
 const read = () => { const s = load('mwl-seen', []), l = load('mwl-log', {}); return [new Set(Array.isArray(s) ? s.filter(x => typeof x === 'string') : []), Object.fromEntries(Object.entries(Array.isArray(l) ? {} : Object(l)).map(([k, v]) => [k, tidy(v)]))] };
 let [seen, log] = read(), ui = { list: 'mcu', ...load('mwl-first', {}), f: '' }, hist = [];
 if (!LID[ui.list]) ui.list = 'mcu';
@@ -185,10 +185,10 @@ function toast(t, u = true, o = null) {
 function mark(l, on, o = {}) {
   TODAY = day(); l = l.filter(x => (!on || may(x)) && isOn(x) !== on); if (!l.length) return l;
   const full = LS.map(x => { const [a, b] = tally(x.all); return b && a === b }), was = l.map(x => log[x.id]), p = hist.at(-1);
-  const slip = on && !o.un && l.length === 1 && p && !p.on && p.l.length === 1 && p.l[0] === l[0] && Date.now() - p.t < 15e3 && p.was[0]; // unmarked by a slip a moment ago: the rating and the date come back
-  l.forEach(x => { if (on) { seen.add(x.id); if (slip) log[x.id] = slip; else if (l.length === 1 && o.date !== false) log[x.id] = { ...log[x.id], d: TODAY, n: Date.now() } } else { seen.delete(x.id); delete log[x.id] } });
+  const slip = on && !o.un && l.length === 1 && p && !p.on && p.l.length === 1 && p.l[0] === l[0] && Date.now() - p.t < 15e3; // unmarked by a slip a moment ago: what was there comes back, and no new date
+  l.forEach(x => { if (on) { seen.add(x.id); if (slip) { if (p.was[0]) log[x.id] = p.was[0] } else if (l.length === 1 && o.date !== false) log[x.id] = { ...log[x.id], d: TODAY, n: Date.now() } } else { seen.delete(x.id); delete log[x.id] } });
   if (!o.un) hist.push({ l, on, was, t: Date.now() }); save('mwl-seen', [...seen]); save('mwl-log', log); fresh(l); if (on) safe();
-  if (!o.un) buzz(); if (on && !o.un && o.date !== false) { const d = LS.find((x, i) => { const [a, b] = tally(x.all); return b > 2 && a === b && !full[i] }); if (d) { const n = hist.length; setTimeout(() => { if (hist.length === n && !Q.open) toast(`${d.name} is complete`, true, l.length === 1 && !D.open ? l[0] : null) }, 700) } } return l
+  if (!o.un) buzz(); if (on && !o.un && o.date !== false) { const d = LS.find((x, i) => { const [a, b] = tally(x.all); return b > 2 && a === b && !full[i] }); if (d) { const h = hist.at(-1); setTimeout(() => { if (hist.at(-1) === h && !Q.open) toast(`${d.name} is complete`, true, l.length === 1 && !D.open ? l[0] : null) }, 700) } } return l
 }
 function undo() { const h = hist.pop(); hush(); if (!h) return; mark(h.l, !h.on, { un: true }); h.l.forEach((x, i) => { if (h.was[i]) log[x.id] = h.was[i]; else delete log[x.id] }); save('mwl-log', log); fresh(h.l) }
 /* change what is on screen in place */
@@ -212,6 +212,7 @@ function moveOn() {
   if (f && !P.contains(document.activeElement)) $(`#pane [data-l="${f}"] .ck`)?.focus({ preventScroll: true })
 }
 function rate(o, n) {
+  if (!isOn(o)) return;
   const r = log[o.id]?.r === n ? 0 : n; log[o.id] = { ...log[o.id], r }; save('mwl-log', log);
   $$(`.stars[data-i="${o.i}"]`).forEach(e => $$('button', e).forEach((b, i) => { b.classList.toggle('on', i < r); b.setAttribute('aria-pressed', i + 1 === r); if (!CALM && i < r) b.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 320, delay: i * 35, easing: EASE }) }));
   $$(`.row[data-i="${o.i}"] small`).forEach(e => e.innerHTML = about(o)); if (tab === 3 && !page) render(true); if (!$('#toast').hidden && !bye) stay(2600)
@@ -281,7 +282,7 @@ addEventListener('paste', e => { if (cov && e.clipboardData?.files.length) { e.p
 /* ---------- quick check: one cover at a time ---------- */
 let dq = [], dh = [], busy = false; const top1 = () => $('#pile').lastElementChild;
 function pile() { $('#qn').textContent = dq.length ? `${dq.length} left${own[dq[0].id] ? `, ${dq[0].t}` : ''}` : ''; $('#pile').innerHTML = dq.slice(0, 2).map((o, k) => `<div class="cd" ${k ? 'style="transform:scale(.93) translateY(24px);opacity:.35"' : ''}>${cover(o)}<em>Watched</em><em class="no">Not yet</em></div>`).reverse().join('') || '<p class="none">That was the last one.</p>'; $$('#quick [data-y]').forEach(b => b.disabled = !dq.length); $('#quick [data-a=qundo]').disabled = !dh.length }
-function quick() { hush(); dq = LID[page].all.filter(o => out(o) && !isOn(o)); dh = []; Q.innerHTML = `<div class="qh"><p id="qn" tabindex="-1" autofocus></p><button class="btn gr" data-a="qend">Done</button></div><div id="pile"></div><div class="acts"><button class="btn gr" data-a="qtoss" data-y="0">Not yet</button><button class="btn gr" data-a="qundo">Undo</button><button class="btn" data-a="qtoss" data-y="1">Watched</button></div>`; pile(); Q.showModal(); if (!CALM) Q.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EASE }) }
+function quick() { hush(); document.body.append($('#toast')); dq = LID[page].all.filter(o => out(o) && !isOn(o)); dh = []; Q.innerHTML = `<div class="qh"><p id="qn" tabindex="-1" autofocus></p><button class="btn gr" data-a="qend">Done</button></div><div id="pile"></div><div class="acts"><button class="btn gr" data-a="qtoss" data-y="0">Not yet</button><button class="btn gr" data-a="qundo">Undo</button><button class="btn" data-a="qtoss" data-y="1">Watched</button></div>`; pile(); Q.showModal(); if (!CALM) Q.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EASE }) }
 function toss(yes) { if (busy || !dq.length) return; busy = true; const c = top1(), o = dq[0]; $(yes ? 'em' : '.no', c).style.opacity = 1; c.style.transition = 'transform .3s ease-in'; void c.offsetWidth; c.style.transform = `translate(${yes ? 130 : -130}vw,0) rotate(${yes ? 16 : -16}deg)`; if (yes) mark([o], true); dh.push({ o, yes }); setTimeout(() => { dq.shift(); busy = false; pile() }, CALM ? 0 : 250) }
 { let g = null; Q.addEventListener('pointerdown', e => { const c = e.target.closest('.cd'); if (!c || c !== top1() || busy) return; c.setPointerCapture(e.pointerId); g = { c, x: e.clientX, t: e.timeStamp, d: 0 }; c.style.transition = 'none' });
   Q.addEventListener('pointermove', e => { if (!g) return; const d = g.d = e.clientX - g.x, [a, b] = $$('em', g.c); g.c.style.transform = `translateX(${d}px) rotate(${d / 22}deg)`; a.style.opacity = Math.max(0, Math.min(1, d / 80)); b.style.opacity = Math.max(0, Math.min(1, -d / 80)) });
@@ -334,9 +335,12 @@ const pack = () => { const b = new Uint8Array(Math.ceil(T.length / 8)); T.forEac
 const unpack = s => { try { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return T.filter(o => may(o) && b.charCodeAt(o.i >> 3) >> (o.i & 7) & 1) } catch { return [] } };
 async function copy() { const r = T.map(o => log[o.id]?.r || 0).join('').replace(/0+$/, ''), u = location.href.split('#')[0] + '#p=' + pack() + (r ? '&r=' + r : ''); try { await navigator.clipboard.writeText(u); toast('Progress link copied', false) } catch { prompt('Copy this link', u) } }
 function incoming() {
-  const m = location.hash.match(/^#p=([\w-]*)(?:&r=([0-5]*))?/); if (!m) return; const l = unpack(m[1]), n = l.filter(o => !isOn(o)).length, r = m[2] || ''; history.replaceState(null, '', location.pathname + location.search);
-  if (!n && !r) return toast('This progress is already here', false);
-  ask('Add this progress?', `The link adds ${n} watched title${n === 1 ? '' : 's'}${r ? ' and your ratings' : ''} to this device. Nothing here is removed.`, () => { [...r].forEach((c, i) => { if (+c && T[i] && !log[T[i].id]?.r) log[T[i].id] = { ...log[T[i].id], r: +c } }); save('mwl-log', log); mark(l, true, { date: false }); shut(); held = null; render(true); setTimeout(toast, 300, n ? `${n} added` : 'Ratings added', n > 0) })
+  const m = location.hash.match(/^#p=([\w-]*)(?:&r=([0-5]*))?/); if (!m) return; const l = unpack(m[1]), n = l.filter(o => !isOn(o)).length, r = [...m[2] || ''].map((c, i) => [T[i], +c]).filter(([o, c]) => o && c && !log[o.id]?.r && (isOn(o) || l.includes(o))); history.replaceState(null, '', location.pathname + location.search);
+  if (!n && !r.length) return toast('This progress is already here', false);
+  ask('Add this progress?', `The link adds ${[n && `${n} watched title${n === 1 ? '' : 's'}`, r.length && `${r.length} rating${r.length === 1 ? '' : 's'}`].filter(Boolean).join(' and ')} to this device. Nothing here is removed.`, () => {
+    const was = r.map(([o]) => [o, log[o.id]]); mark(l, true, { date: false }); r.forEach(([o, c]) => { log[o.id] = { ...log[o.id], r: c } }); save('mwl-log', log); shut(); held = null; render(true);
+    setTimeout(toast, 300, n ? `${n} added` : `${r.length} rating${r.length === 1 ? '' : 's'} added`, n > 0 && (() => { undo(); was.forEach(([o, v]) => { if (v) log[o.id] = v; else delete log[o.id] }); save('mwl-log', log); fresh(was.map(w => w[0])) }))
+  })
 }
 /* ---------- backup: progress, dates, ratings and pictures in one file ---------- */
 /* All of it is only in this browser. So the browser is asked to keep it, and once a month a line on Up next asks for a backup file */
@@ -361,7 +365,7 @@ $('#bk').onchange = async e => {
     for (const [k, z] of h.pics || []) { if (!(z > 0 && p + z <= f.size)) throw 0; if (by.has(k)) ps.push([by.get(k), await f.slice(p, p + z).arrayBuffer()]); p += z }
     const l = h.seen.map(k => by.get(k)).filter(o => o && may(o)), m = l.filter(o => !isOn(o)).length, c = ps.length;
     ask('Load this file?', `It adds ${[m && `${m} watched title${m === 1 ? '' : 's'}`, c && `${c} picture${c === 1 ? '' : 's'}`].filter(Boolean).join(' and ') || 'nothing new'}.${c ? ' Where a title already has your picture, the one in the file takes its place.' : ''} Nothing else here changes.`, async () => {
-      for (const [k, v] of Object.entries(h.log || {})) if (by.has(k)) log[k] = { ...tidy(v), ...log[k] };
+      for (const [k, v] of Object.entries(h.log || {})) { const o = by.get(k); if (o && (isOn(o) || l.includes(o))) log[k] = { ...tidy(v), ...log[k] } }
       save('mwl-log', log); mark(l, true, { date: false }); shut(); held = null; try { if (c) await setPics(ps); else render(true); setTimeout(toast, 300, 'File loaded', false) } catch { setTimeout(toast, 300, 'The pictures did not fit in this browser', false) }
     })
   } catch { toast('That file was not made by this app', false) }
