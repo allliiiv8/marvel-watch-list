@@ -168,7 +168,7 @@ gl_FragColor=vec4(col,al);}`;
     let K = Math.min(3, devicePixelRatio || 1); const size = () => { cv.width = Math.round(W * K); cv.height = Math.round((H + DEEP) * K); K = gl.drawingBufferWidth / W; gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight) }; // the board reaches below the page: an iPhone shows a strip there
     cv.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${H + DEEP}px`; box.append(cv); size();
     let plan; for (let i = 0; i < 5 && !(plan?.out < .05); i++) { let n = pick ?? Math.random() * (THROWS.length - 1) | 0; if (pick == null && n >= prev) n++; const p = path(THROWS[n], (bx - mx) / S, (by0 - my) / S / sn, [mx / S, my / S, (H - my) / S]); if (!plan || p.out < plan.out) plan = { ...p, n } } prev = plan.n; // not the same throw twice in a row
-    const T0 = Math.min(.27, plan.hits[0][0] - .01), REST = plan.end, UP = REST + .13, PAGE = UP + .56, END = PAGE + .52;
+    const T0 = Math.min(.27, plan.hits[0][0] - .01), REST = plan.end, UP = REST + .13; let PAGE = UP + .56, END = PAGE + .52;
     /* the card's own axes: x to the right, y toward the viewer and z down while it lies on the table. same: how they sit on the die */
     const [, q1] = at(plan, 99), m1 = mat(q1), yaw = [0, 1, 2].map(i => Math.atan2(-m1[i * 3], m1[i * 3 + 2])).filter((v, i) => Math.abs(m1[i * 3 + 1]) < .7).flatMap(v => [v, v > 0 ? v - Math.PI : v + Math.PI]).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
     const lie = by(mat(about(0, 1, 0, -yaw)), [1, 0, 0, 0, 0, 1, 0, -1, 0]), same = by(flip(m1), lie).map(Math.round), odd = (() => { let q = mat([1, 0, 0, 0]); for (const v of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) q = by(mat(about(...v, HALF * (Math.random() * 4 | 0))), q); return q.map(Math.round) })(), spots = by(odd, same);
@@ -198,7 +198,8 @@ gl_FragColor=vec4(col,al);}`;
       if (over) return; raf = requestAnimationFrame(frame); t0 = t0 || now; const t = (now - t0) / 1000;
       if (n++ % 9 === 1) { if (tn && now - tn > 205 && K > 1.5) { K = Math.max(1.5, K * .6); size() } tn = now } // a slow phone gets a coarser picture instead of a jerky one
       while (knock < Math.min(3, plan.hits.length) && t > plan.hits[knock][0]) { knock++; tap() }
-      if (t > .3 && !dim) { dim = true; dark() } if (t >= PAGE && !paged) { paged = true; page() } draw(t); if (t >= END) end(true)
+      if (t > .3 && !dim) { dim = true; dark() } if (t >= PAGE && !paged) { paged = true; PAGE = t; END = t + .52; page() } draw(t); // the cover and the page arrive together, also when this picture came late
+      if (t >= END) end(true)
     };
     const end = whole => { if (over) return; over = true; stop = null; removeEventListener('resize', cut); cancelAnimationFrame(raf); if (!paged) page(); done(whole) };
     const cut = stop = () => end(false); addEventListener('resize', cut); raf = requestAnimationFrame(frame); return { end: cut, send }
